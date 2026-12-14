@@ -99,9 +99,11 @@ window.FOX_m1AbsHS = window.FOX_m1AbsHS || function(v, y){
 // arrivait tard, d'où un écran noir puis un saut. Hiver = fox-bg.jpg (390 Ko).
 (function(){
   const _bgs=['../images/fox-bg.jpg','../images/fox-bg-2.jpg','../images/fox-bg-3.jpg','../images/fox-bg-4.jpg'];
-  const q=Math.floor(new Date().getMonth()/3);
+  const _n=new Date(),q=Math.floor(_n.getMonth()/3);
   const el=document.getElementById('bg-decor');
-  if(el) el.src=_bgs[q]||_bgs[0];
+  // 14/12/2026 : décor de Noël et du Nouvel An du 14 au 31 décembre
+  const _noel=(_n.getMonth()===11&&_n.getDate()>=14);
+  if(el) el.src=_noel?'../images/fox-bg-noel.jpg':(_bgs[q]||_bgs[0]);
 })();
 </script>
 
@@ -8146,7 +8148,8 @@ function updateSeasonalBg() {
   const _bgs = (typeof _SEASONAL_BG !== 'undefined' && Array.isArray(_SEASONAL_BG))
     ? _SEASONAL_BG
     : ['../images/fox-bg.jpg','../images/fox-bg-2.jpg','../images/fox-bg-3.jpg','../images/fox-bg-4.jpg'];
-  const bg   = _bgs[q] || _bgs[0];
+  const _dn = new Date();
+  const bg   = (_dn.getMonth() === 11 && _dn.getDate() >= 14) ? '../images/fox-bg-noel.jpg' : (_bgs[q] || _bgs[0]);
   const bgEl = document.getElementById('bg-decor');
   if (!bgEl) return;
   // Comparaison robuste basée sur le basename sans casse
