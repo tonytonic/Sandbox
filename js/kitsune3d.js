@@ -189,7 +189,7 @@ function animerDecor(D){
   const vider = () => { objets.forEach(o => D.scene.remove(o.sp)); objets = []; };
   const pxNdc = n => n * 2 / innerHeight;          // taille en pixels → unités écran
   const add = (o, couleur, tex, additif = true) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex || haloTex(), color: couleur, transparent: true, depthTest: false, depthWrite: false, blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    sp.renderOrder = 2; D.scene.add(sp); o.sp = sp; objets.push(o); return o; };
+    sp.renderOrder = 2; sp.visible = false; D.scene.add(sp); o.sp = sp; objets.push(o); return o; };   // visible après sa première mise en place
   const texPapillon = texDessin(x => { x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(32 + s * 14, 24, 14, 18, s * .4, 0, 7); x.fill(); x.beginPath(); x.ellipse(32 + s * 11, 44, 9, 12, -s * .3, 0, 7); x.fill(); } x.fillStyle = '#333'; x.fillRect(30, 18, 4, 34); });
   const texMouette = texDessin(x => { x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(4, 26); x.quadraticCurveTo(18, 12, 32, 34); x.quadraticCurveTo(46, 12, 60, 26); x.stroke(); });
   const texFeuille = texDessin(x => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(32, 4); x.quadraticCurveTo(62, 30, 32, 60); x.quadraticCurveTo(2, 30, 32, 4); x.fill(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.beginPath(); x.moveTo(32, 8); x.lineTo(32, 58); x.stroke(); });
@@ -223,7 +223,7 @@ function animerDecor(D){
       else if (o.type === 'feuille') { o.v += o.vit * d; o.u += Math.sin(t * 1.3 + o.ph) * .02 * d; m.rotation = t * 1.5 + o.ph; z = o.z; taille = 10 + o.z * 12; if (o.v > 1.02) { o.v = -.02; o.u = rnd(0, 1); } }
       if (fin) { D.scene.remove(sp); objets.splice(i, 1); continue; }
       const e = D.ecran(o.u, o.v, z), k = pxNdc(taille) * (e.s || 1);
-      sp.position.set(e.x, e.y, 0);
+      sp.position.set(e.x, e.y, 0); sp.visible = true;
       if (o.type === 'papillon') sp.scale.set(k * innerHeight / innerWidth * (.25 + Math.abs(Math.sin(t * 14 + o.ph)) * .75), k, 1);
       else if (o.type === 'mouette') sp.scale.set(k * innerHeight / innerWidth, k * (.6 + Math.abs(Math.sin(t * 5 + o.ph)) * .4), 1);
       else if (o.type === 'filante') sp.scale.set(pxNdc(90) * innerHeight / innerWidth, pxNdc(5), 1);
