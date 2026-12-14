@@ -151,7 +151,7 @@ function decor3D(){
   const ecran = (u, v, z) => { const k = z - U.uFocus.value, C = U.uC.value, o = U.uOff.value, s = 1 + U.uZoom.value * k, vt = 1 - v;
     const bx = C.x + (u - C.x) * s + o.x * k, by = C.y + (vt - C.y) * s + o.y * k;
     return { x: (.5 + (bx - .5) / U.uCover.value.x) * 2 - 1, y: (.5 + (by - .5) / U.uCover.value.y) * 2 - 1, s }; };
-  return { scene, hooks, profondeur, ecran, pret: () => pret, U };
+  return { scene, hooks, profondeur, ecran, pret: () => pret, U, src: () => bg.getAttribute('src') };
 }
 
 /* ════════════════════════════ KITSUNE QUI MARCHE DANS LE DÉCOR ════════════════════════════
@@ -222,10 +222,29 @@ function renardScene(img, centre, D){
   poser(palier);
 
   /* promenade sur le chemin (coordonnées dans l'image : 0..1, de gauche à droite et de haut en bas) */
-  const ETAPES = [[.42, .80], [.60, .78], [.52, .72], [.36, .75], [.58, .70], [.47, .83], [.66, .82], [.33, .82]];
+  /* Chemins de chaque décor (0..1 dans l'image, de gauche à droite et de haut en bas).
+     balade : là où il se promène ; voyage : la montée jusqu'au château (en été : jusqu'au bord de mer). */
+  const CHEMINS = {
+    'fox-bg-noel': { balade: [[.42, .80], [.60, .78], [.52, .72], [.40, .76], [.58, .70], [.47, .83], [.64, .82], [.36, .82]],
+                     voyage: [[.58, .70], [.63, .63], [.70, .57], [.78, .48], [.76, .42], [.72, .36], [.72, .30]] },
+    'fox-bg':      { balade: [[.42, .80], [.58, .78], [.50, .70], [.38, .74], [.56, .66], [.46, .84], [.62, .82]],
+                     voyage: [[.52, .64], [.55, .56], [.62, .51], [.70, .45], [.75, .38], [.71, .31], [.68, .27]] },
+    'fox-bg-2':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.62, .66], [.46, .86], [.66, .80]],
+                     voyage: [[.56, .66], [.62, .60], [.70, .55], [.78, .48], [.79, .40], [.75, .33], [.73, .29]] },
+    'fox-bg-3':    { balade: [[.42, .82], [.56, .76], [.48, .70], [.60, .66], [.44, .86], [.64, .80]],
+                     voyage: [[.52, .64], [.58, .57], [.64, .52], [.70, .48]] },
+    'fox-bg-4':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.38, .76], [.58, .66], [.46, .86], [.64, .80]],
+                     voyage: [[.56, .64], [.62, .57], [.68, .48], [.74, .40], [.75, .32], [.73, .26]] },
+  };
+  const chemin = () => { const n = ((D.src() || '').split('/').pop() || '').split('?')[0].replace(/\.[a-z]+$/i, '').toLowerCase(); return CHEMINS[n] || CHEMINS['fox-bg']; };
+  let file = [], balades = 0;
+  function voyage(){ const c = chemin(); const aller = c.voyage.slice(); aller[aller.length - 1] = aller[aller.length - 1].concat(rnd(8, 14));
+    const retour = c.voyage.slice(0, -1).reverse().concat([c.balade[0]]);
+    file = aller.concat(retour.map((p, i) => i === retour.length - 1 ? p.concat(rnd(3, 6)) : p)); cible = file.shift(); balades = 0; }
   const pos = { u: .5, v: .8 }; let cible = null, attente = 1.5, dir = 1, vitesse = .055;
   const humeur = { saut: 0, parle: 0, ecrase: 0 };
-  const choisir = () => { let c; do { c = ETAPES[Math.floor(Math.random() * ETAPES.length)]; } while (cible && c === cible); cible = c; };
+  const choisir = () => { if (balades >= 3 && Math.random() < .6) return voyage();
+    const E = chemin().balade; let c; do { c = E[Math.floor(Math.random() * E.length)]; } while (E.length > 1 && cible && c === cible); cible = c; balades++; };
 
   /* zone cliquable qui suit Kitsune (ouvre la popup Fox comme avant) */
   const zone = document.createElement('div');
@@ -294,10 +313,12 @@ function renardScene(img, centre, D){
     if (humeur.parle > 0) humeur.parle -= d;
     let bouge = false;
     if (!occupe) {
-      if (!cible) { attente -= d; if (attente <= 0) choisir(); }
+      if (!cible) { attente -= d; if (attente <= 0) { if (file.length) cible = file.shift(); else choisir(); } }
       else { const du = cible[0] - pos.u, dv = cible[1] - pos.v, L = Math.hypot(du, dv * 1.6);
-        if (L < .004) { cible = null; attente = rnd(2, 7); }
-        else { const z = D.profondeur(pos.u, pos.v), v = vitesse * (.45 + z * .7) * d;    // plus lent au loin
+        if (L < .004) { const pause = cible[2]; cible = null;
+          if (file.length && pause === undefined) cible = file.shift();             // il enchaîne les étapes du voyage
+          else { attente = pause !== undefined ? pause : rnd(2, 7); } }
+        else { const z = D.profondeur(pos.u, pos.v), v = vitesse * (.2 + z * .9) * d;     // plus lent au loin (perspective)
           pos.u += du / L * Math.min(v, L); pos.v += dv / L * Math.min(v, L) / 1.6; bouge = true; if (Math.abs(du) > .002) dir = du > 0 ? 1 : -1; } } }
     marche += ((bouge ? 1 : 0) - marche) * Math.min(1, d * 6);
     ph += d * 9 * marche;
@@ -308,7 +329,7 @@ function renardScene(img, centre, D){
     humeur.ecrase = Math.max(0, humeur.ecrase - d * 5);
     /* place à l'écran, taille selon la distance */
     const z = D.profondeur(pos.u, pos.v), ec = D.ecran(pos.u, pos.v, z);
-    const h = (.2 + Math.pow(z, 2) * .5) * ec.s, w = h * forme.asp * innerHeight / innerWidth;
+    const h = (.07 + Math.pow(z, 1.5) * .5) * ec.s, w = h * forme.asp * innerHeight / innerWidth;
     renard.position.set(ec.x, ec.y + saut * 2, 0); renard.scale.set(w, h, 1);
     U.uFlip.value += ((dir > 0 ? 1 : -1) - U.uFlip.value) * Math.min(1, d * 8);           // se retourne en douceur
     U.uPh.value = ph; U.uMarche.value = marche; U.uT.value = t; U.uEcrase.value = humeur.ecrase;
@@ -318,10 +339,11 @@ function renardScene(img, centre, D){
       e.sp.material.opacity = Math.max(0, 1 - e.t / 1.3); if (e.t > 1.3) { D.scene.remove(e.sp); etincelles.splice(i, 1); } }
     /* zone cliquable */
     const px = (ec.x + 1) / 2 * innerWidth, py = (1 - (ec.y + saut * 2 + 1) / 2) * innerHeight, pw = w / 2 * innerWidth, phh = h / 2 * innerHeight;
+    if (indice) indice.style.visibility = h > .22 ? '' : 'hidden';
     zone.style.left = (px - pw / 2) + 'px'; zone.style.top = (py - phh) + 'px'; zone.style.width = pw + 'px'; zone.style.height = phh + 'px';
   });
   window.kitsune3d = { palier: () => palier, forme: () => NOMS[palier - 1], parler: s => { humeur.parle = s || 2; }, humeur, pos,
-    aller: (u, v) => { cible = [u, v]; }, forcer: p => { if (evo) return; palier = p; poser(p); } };
+    aller: (u, v) => { file = []; cible = [u, v]; }, chateau: () => voyage(), forcer: p => { if (evo) return; palier = p; poser(p); } };
 }
 
 /* ════════════════════════════ KITSUNE EN 3D ════════════════════════════ */
