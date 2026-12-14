@@ -58,15 +58,15 @@ function decor3D(){
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   const U = { tCol: { value: null }, tDep: { value: null }, uCover: { value: new THREE.Vector2(1, 1) }, uOff: { value: new THREE.Vector2() },
-              uZoom: { value: 0 }, uFocus: { value: .55 }, uC: { value: new THREE.Vector2(.5, .6) }, uT: { value: 0 } };
+              uZoom: { value: 0 }, uFocus: { value: .55 }, uCam: { value: new THREE.Vector3(.5, .5, 1) }, uC: { value: new THREE.Vector2(.5, .6) }, uT: { value: 0 } };
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
-      uniform sampler2D tCol, tDep; uniform vec2 uCover, uOff, uC; uniform float uZoom, uFocus, uT; varying vec2 vUv;
+      uniform sampler2D tCol, tDep; uniform vec2 uCover, uOff, uC; uniform vec3 uCam; uniform float uZoom, uFocus, uT; varying vec2 vUv;
       float D(vec2 p){ return pow(texture2D(tDep, p).r, 0.75); }
       vec2 P(vec2 b, float z){ float k = z - uFocus; return uC + (b - uC - uOff * k) / (1.0 + uZoom * k); }
       void main(){
-        vec2 b = 0.5 + (vUv - 0.5) * uCover;
+        vec2 b = uCam.xy + (vUv - 0.5) * uCover / uCam.z;          // caméra : centre et zoom (suit Kitsune)
         float z0 = 1.0, z1 = 1.0;
         for (int i = 1; i <= 26; i++) { z1 = 1.0 - float(i) / 26.0; if (D(P(b, z1)) >= z1) break; z0 = z1; }
         for (int k = 0; k < 5; k++) { float m = (z0 + z1) * 0.5; if (D(P(b, m)) >= m) z1 = m; else z0 = m; }
@@ -150,21 +150,36 @@ function decor3D(){
     return Math.pow(prof[(y * 128 + x) * 4] / 255, .75); };
   const ecran = (u, v, z) => { const k = z - U.uFocus.value, C = U.uC.value, o = U.uOff.value, s = 1 + U.uZoom.value * k, vt = 1 - v;
     const bx = C.x + (u - C.x) * s + o.x * k, by = C.y + (vt - C.y) * s + o.y * k;
-    return { x: (.5 + (bx - .5) / U.uCover.value.x) * 2 - 1, y: (.5 + (by - .5) / U.uCover.value.y) * 2 - 1, s }; };
+    const cm = U.uCam.value;
+    return { x: (.5 + (bx - cm.x) * cm.z / U.uCover.value.x) * 2 - 1, y: (.5 + (by - cm.y) * cm.z / U.uCover.value.y) * 2 - 1, s: s * cm.z }; };
   return { scene, hooks, profondeur, ecran, pret: () => pret, U, src: () => bg.getAttribute('src') };
 }
 
 /* ════════════════════════════ KITSUNE QUI MARCHE DANS LE DÉCOR ════════════════════════════
    Kitsune = l'image de son palier (foxplayer.PNG … foxplayer-10.PNG, comme le Fox 2D), posée dans le décor
-   en relief : il se promène sur le chemin (plus petit quand il s'éloigne), s'arrête, respire, se retourne,
-   sautille quand il parle (bulle) ou quand tu gagnes de l'XP, et évolue comme un Pokémon au palier suivant.
-   La marche est animée par déformation de l'image (rebond, balancement, foulée des jambes). */
+   en relief. L'image est découpée en petits carrés et déformée pour l'animer :
+   - tête qui tourne, hoche et regarde autour (pivot au cou, réglé pour chaque palier) ;
+   - ailes de feu qui battent (paliers 5 et 10), épées/bâton/livre qui se balancent (autres paliers) ;
+   - queue qui remue, foulée des jambes, rebond, respiration.
+   Il se promène sur le chemin, puis part au château : au pied de la falaise il lance un grappin,
+   grimpe à la corde, visite le château et redescend en rappel. Il sautille quand il parle (bulle),
+   saute quand tu gagnes de l'XP, et évolue comme un Pokémon (lévitation, tourbillon, éclat). */
 function renardScene(img, centre, D){
   img.style.opacity = '0';
   new MutationObserver(() => { if (img.style.opacity !== '0') img.style.opacity = '0'; }).observe(img, { attributes: true, attributeFilter: ['style'] });
   const urlPalier = p => new URL(p <= 1 ? 'foxplayer.PNG' : `foxplayer-${p}.PNG`, new URL('../images/', location.href)).href;
   const palierImg = () => { const t = parseInt(img.getAttribute('data-tier') || '0', 10); if (t >= 1) return Math.min(10, t);
     const m = (img.getAttribute('src') || '').match(/foxplayer-(\d+)/); return m ? +m[1] : 1; };
+  const ASP = () => innerHeight / innerWidth;
+
+  /* Réglages de l'animation pour chaque image (repères dans l'image recadrée : x -0,5..0,5, y 0 = pieds .. 1 = haut)
+     cou : hauteur du cou ; hx : position de la tête ; ail : 0 rien, 1 objets tenus (balancement), 2 ailes (battement) ;
+     sy : hauteur des épaules ; q : position de la queue. */
+  const RIG = { 1: { cou: .58, hx: -.05, ail: 1, sy: .55, q: [.32, .25] }, 2: { cou: .58, hx: -.05, ail: 1, sy: .55, q: [.35, .30] },
+    3: { cou: .62, hx: 0, ail: 1, sy: .60, q: [.30, .25] }, 4: { cou: .70, hx: 0, ail: 1, sy: .60, q: [.25, .20] },
+    5: { cou: .72, hx: 0, ail: 2, sy: .55, q: [.25, .25] }, 6: { cou: .70, hx: 0, ail: 0, sy: .60, q: [.32, .30] },
+    7: { cou: .72, hx: 0, ail: 1, sy: .55, q: [.30, .25] }, 8: { cou: .72, hx: 0, ail: 1, sy: .55, q: [.30, .20] },
+    9: { cou: .72, hx: 0, ail: 1, sy: .55, q: [.30, .20] }, 10: { cou: .70, hx: 0, ail: 2, sy: .50, q: [.30, .20] } };
 
   /* image du palier → texture recadrée sur le personnage (on cherche les pixels opaques) */
   const cacheTex = {};
@@ -176,27 +191,42 @@ function renardScene(img, centre, D){
       let x0 = W, x1 = 0, y0 = H, y1 = 0;
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (a[(j * W + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
       const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
-      ok({ t, r: new THREE.Vector4(x0 / W, 1 - (y1 + 1) / H, (x1 + 1) / W, 1 - y0 / H), asp: ((x1 - x0 + 1) / W * im.width) / ((y1 - y0 + 1) / H * im.height) }); };
+      ok({ p, t, rig: RIG[p] || RIG[1], r: new THREE.Vector4(x0 / W, 1 - (y1 + 1) / H, (x1 + 1) / W, 1 - y0 / H), asp: ((x1 - x0 + 1) / W * im.width) / ((y1 - y0 + 1) / H * im.height) }); };
       im.onerror = ko; im.src = urlPalier(p); });
   }
 
-  /* le renard : un plan découpé en petits carrés pour pouvoir le déformer (marche) */
   const U = { tex: { value: null }, uR: { value: new THREE.Vector4(0, 0, 1, 1) }, uPh: { value: 0 }, uMarche: { value: 0 }, uT: { value: 0 },
-              uBlanc: { value: 0 }, uFlip: { value: 1 }, uEcrase: { value: 0 }, uAlpha: { value: 1 } };
-  const geo = new THREE.PlaneGeometry(1, 1, 10, 20); geo.translate(0, .5, 0);       // pieds à l'origine
+              uBlanc: { value: 0 }, uFlip: { value: 1 }, uEcrase: { value: 0 }, uAlpha: { value: 1 },
+              uCou: { value: .6 }, uHx: { value: 0 }, uTete: { value: 0 }, uHoche: { value: 0 }, uAile: { value: 0 }, uSy: { value: .55 },
+              uBat: { value: 0 }, uQ: { value: new THREE.Vector2(.3, .25) }, uQueue: { value: 0 }, uPenche: { value: 0 } };
+  const geo = new THREE.PlaneGeometry(1, 1, 16, 32); geo.translate(0, .5, 0);       // pieds à l'origine
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      uniform float uPh, uMarche, uT, uFlip, uEcrase; varying vec2 vUv;
+      uniform float uPh, uMarche, uT, uFlip, uEcrase, uCou, uHx, uTete, uHoche, uAile, uSy, uBat, uQueue, uPenche; uniform vec2 uQ; varying vec2 vUv;
+      vec2 rot(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
       void main(){
-        vUv = uv; vec3 p = position;
-        float bas = 1.0 - smoothstep(0.0, 0.34, p.y);                       // zone des jambes
-        float cote = smoothstep(-0.12, 0.12, p.x) * 2.0 - 1.0;
-        p.x += sin(uPh) * 0.07 * bas * cote * uMarche;                       // foulée : une jambe devant, l'autre derrière
-        p.y += abs(sin(uPh)) * 0.035 * uMarche * (1.0 - bas * 0.6);          // rebond à chaque pas
-        p.y *= 1.0 + sin(uT * 2.2) * 0.012 * (1.0 - uMarche) - uEcrase * 0.12; // respiration / écrasement à l'atterrissage
+        vUv = uv; vec3 p = position; vec2 o = p.xy;
+        /* ailes / objets tenus : pivot aux épaules */
+        float cote = o.x < 0.0 ? -1.0 : 1.0;
+        float wA = step(0.5, uAile) * smoothstep(0.16, 0.30, abs(o.x)) * smoothstep(uSy - 0.40, uSy - 0.12, o.y);
+        vec2 ep = vec2(0.17 * cote, uSy);
+        p.xy = mix(p.xy, rot(o - ep, uBat * cote) + ep, wA);
+        /* queue */
+        float wQ = 1.0 - smoothstep(0.0, 0.24, distance(o, uQ));
+        p.x += sin(uQueue) * 0.05 * wQ; p.y += cos(uQueue * 1.3) * 0.012 * wQ;
+        /* tête : pivot au cou */
+        float wH = smoothstep(uCou - 0.07, uCou + 0.03, o.y) * (1.0 - smoothstep(0.16, 0.27, abs(o.x - uHx)));
+        vec2 cou = vec2(uHx, uCou);
+        p.xy = mix(p.xy, rot(p.xy - cou, uTete) + cou + vec2(0.0, uHoche), wH);
+        /* jambes, rebond, respiration */
+        float bas = 1.0 - smoothstep(0.0, 0.34, o.y);
+        float cj = smoothstep(-0.12, 0.12, o.x) * 2.0 - 1.0;
+        p.x += sin(uPh) * 0.07 * bas * cj * uMarche;
+        p.y += abs(sin(uPh)) * 0.035 * uMarche * (1.0 - bas * 0.6);
+        p.y *= 1.0 + sin(uT * 2.2) * 0.012 * (1.0 - uMarche) - uEcrase * 0.12;
         p.x *= 1.0 + uEcrase * 0.08;
-        float a = sin(uPh) * 0.045 * uMarche + sin(uT * 0.9) * 0.015;        // balancement du corps
-        p.xy = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a));
+        float a = sin(uPh) * 0.045 * uMarche + sin(uT * 0.9) * 0.015 + uPenche;
+        p.xy = rot(p.xy, a);
         p.x *= uFlip;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
@@ -210,41 +240,72 @@ function renardScene(img, centre, D){
       #include <colorspace_fragment>
       }` });
   const renard = new THREE.Mesh(geo, mat); renard.renderOrder = 5; D.scene.add(renard);
-  /* ombre douce sous les pieds */
   const ombre = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: haloTex(), color: 0x000000, transparent: true, opacity: .45, depthTest: false, depthWrite: false }));
   ombre.renderOrder = 4; D.scene.add(ombre);
-  /* étincelles (évolution) */
+
+  /* calque en pixels (corde, grappin, anneaux) : x, y en pixels depuis le centre de l'écran */
+  const px = new THREE.Group(); D.scene.add(px);
+  const majPx = () => px.scale.set(2 / innerWidth, 2 / innerHeight, 1); majPx(); addEventListener('resize', majPx);
+  const versPx = (x, y) => new THREE.Vector2(x * innerWidth / 2, y * innerHeight / 2);
+  const corde = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xe2bf86, transparent: true, depthTest: false, depthWrite: false }));
+  corde.renderOrder = 6; corde.visible = false; px.add(corde);
+  const crochetTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.strokeStyle = '#d7dde6'; x.lineCap = 'round'; x.lineWidth = 7; x.beginPath(); x.moveTo(32, 60); x.lineTo(32, 18); x.stroke();
+    x.lineWidth = 6; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(32, 22); x.quadraticCurveTo(32 + 22 * s, 22, 32 + 20 * s, 6); x.stroke(); }
+    x.beginPath(); x.moveTo(32, 22); x.lineTo(32, 4); x.stroke();
+    x.strokeStyle = '#7d8796'; x.lineWidth = 3; x.beginPath(); x.arc(32, 58, 5, 0, 6.3); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const crochet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: crochetTex, transparent: true, depthTest: false, depthWrite: false }));
+  crochet.renderOrder = 7; crochet.visible = false; px.add(crochet);
+  function tracerCorde(a, b, ep){ const d = b.clone().sub(a), L = d.length(); corde.visible = L > 1; corde.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+    corde.scale.set(L, ep, 1); corde.rotation.z = Math.atan2(d.y, d.x); }
+  const anneauTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 40, 64, 64, 62); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(255,240,190,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  const anneaux = [];
+  function anneau(c, taille, coul){ const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: anneauTex, color: coul, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }));
+    m.renderOrder = 8; m.position.set(c.x, c.y, 0); px.add(m); anneaux.push({ m, t: 0, taille }); }
   const etincelles = [];
   const etMat = new THREE.SpriteMaterial({ map: haloTex(), color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
+  function etincelle(c, vx, vy, coul, taille, vie, spirale){ const sp = new THREE.Sprite(etMat.clone()); sp.material.color.set(coul); sp.scale.set(taille, taille, 1); sp.renderOrder = 9;
+    sp.position.set(c.x, c.y, 0); px.add(sp); etincelles.push({ sp, vx, vy, t: 0, vie, spirale }); }
 
   let palier = palierImg(), forme = null;
-  const poser = p => texture(p).then(f => { forme = f; U.tex.value = f.t; U.uR.value.copy(f.r); });
+  const montre = f => { forme = f; U.tex.value = f.t; U.uR.value.copy(f.r); U.uCou.value = f.rig.cou; U.uHx.value = f.rig.hx; U.uAile.value = f.rig.ail; U.uSy.value = f.rig.sy; U.uQ.value.set(f.rig.q[0], f.rig.q[1]); };
+  const poser = p => texture(p).then(montre);
   poser(palier);
 
-  /* promenade sur le chemin (coordonnées dans l'image : 0..1, de gauche à droite et de haut en bas) */
   /* Chemins de chaque décor (0..1 dans l'image, de gauche à droite et de haut en bas).
-     balade : là où il se promène ; voyage : la montée jusqu'au château (en été : jusqu'au bord de mer). */
+     balade : promenade ; avant : jusqu'au pied de la falaise ; pied → haut : grappin ; apres : jusqu'au château. */
   const CHEMINS = {
     'fox-bg-noel': { balade: [[.42, .80], [.60, .78], [.52, .72], [.40, .76], [.58, .70], [.47, .83], [.64, .82], [.36, .82]],
-                     voyage: [[.58, .70], [.63, .63], [.70, .57], [.78, .48], [.76, .42], [.72, .36], [.72, .30]] },
+                     avant: [[.58, .70], [.63, .63], [.70, .57], [.78, .49]], pied: [.77, .44], haut: [.73, .34], apres: [[.72, .30]] },
     'fox-bg':      { balade: [[.42, .80], [.58, .78], [.50, .70], [.38, .74], [.56, .66], [.46, .84], [.62, .82]],
-                     voyage: [[.52, .64], [.55, .56], [.62, .51], [.70, .45], [.75, .38], [.71, .31], [.68, .27]] },
+                     avant: [[.52, .64], [.55, .56], [.62, .51]], pied: [.70, .44], haut: [.70, .32], apres: [[.68, .27]] },
     'fox-bg-2':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.62, .66], [.46, .86], [.66, .80]],
-                     voyage: [[.56, .66], [.62, .60], [.70, .55], [.78, .48], [.79, .40], [.75, .33], [.73, .29]] },
+                     avant: [[.56, .66], [.62, .60], [.70, .55], [.78, .48]], pied: [.78, .45], haut: [.76, .35], apres: [[.73, .29]] },
     'fox-bg-3':    { balade: [[.42, .82], [.56, .76], [.48, .70], [.60, .66], [.44, .86], [.64, .80]],
-                     voyage: [[.52, .64], [.58, .57], [.64, .52], [.70, .48]] },
+                     avant: [[.52, .64], [.58, .57], [.64, .52]], apres: [[.70, .48]] },
     'fox-bg-4':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.38, .76], [.58, .66], [.46, .86], [.64, .80]],
-                     voyage: [[.56, .64], [.62, .57], [.68, .48], [.74, .40], [.75, .32], [.73, .26]] },
+                     avant: [[.56, .64], [.62, .57], [.68, .48]], pied: [.74, .42], haut: [.74, .31], apres: [[.73, .26]] },
   };
   const chemin = () => { const n = ((D.src() || '').split('/').pop() || '').split('?')[0].replace(/\.[a-z]+$/i, '').toLowerCase(); return CHEMINS[n] || CHEMINS['fox-bg']; };
-  let file = [], balades = 0;
-  function voyage(){ const c = chemin(); const aller = c.voyage.slice(); aller[aller.length - 1] = aller[aller.length - 1].concat(rnd(8, 14));
-    const retour = c.voyage.slice(0, -1).reverse().concat([c.balade[0]]);
-    file = aller.concat(retour.map((p, i) => i === retour.length - 1 ? p.concat(rnd(3, 6)) : p)); cible = file.shift(); balades = 0; }
-  const pos = { u: .5, v: .8 }; let cible = null, attente = 1.5, dir = 1, vitesse = .055;
+  const P = (a, x = {}) => Object.assign({ u: a[0], v: a[1] }, x);
+  const pos = { u: .5, v: .8 }; let cible = null, attente = 1.5, dir = 1, vitesse = .055, file = [], balades = 0, action = null, visite = 0;
+  function voyage(){
+    const c = chemin(), aller = c.avant.map(a => P(a)), retour = [];
+    if (c.pied) { aller.push(P(c.pied, { grappin: 'monte', vers: c.haut })); }
+    c.apres.forEach((a, i) => aller.push(P(a, i === c.apres.length - 1 ? { pause: rnd(9, 14), chateau: true } : {})));
+    c.apres.slice(0, -1).reverse().forEach(a => retour.push(P(a)));
+    if (c.pied) retour.push(P(c.haut, { grappin: 'descend', vers: c.pied }));
+    c.avant.slice().reverse().forEach(a => retour.push(P(a)));
+    retour.push(P(c.balade[0], { pause: rnd(3, 6) }));
+    file = aller.concat(retour); cible = file.shift(); balades = 0;
+  }
   const humeur = { saut: 0, parle: 0, ecrase: 0 };
   const choisir = () => { if (balades >= 3 && Math.random() < .6) return voyage();
-    const E = chemin().balade; let c; do { c = E[Math.floor(Math.random() * E.length)]; } while (E.length > 1 && cible && c === cible); cible = c; balades++; };
+    const E = chemin().balade; let c; do { c = E[Math.floor(Math.random() * E.length)]; } while (E.length > 1 && cible && c[0] === cible.u && c[1] === cible.v); cible = P(c); balades++; };
+  const suivant = () => { if (file.length) cible = file.shift(); else choisir(); };
 
   /* zone cliquable qui suit Kitsune (ouvre la popup Fox comme avant) */
   const zone = document.createElement('div');
@@ -254,10 +315,8 @@ function renardScene(img, centre, D){
   const indice = document.getElementById('kitsune-tap-hint');
   if (indice) { zone.appendChild(indice); indice.style.cssText += ';position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;margin:0'; }
 
-  /* il parle (bulle) / XP gagnée → il s'arrête et sautille */
+  /* Fox réécrit la bulle et l'XP toutes les 5 s même quand rien ne change : on ne réagit qu'à un vrai changement. */
   const bulle = document.getElementById('kitsune-bubble-text');
-  /* Fox réécrit la bulle et l'XP toutes les 5 s même quand rien ne change : on ne réagit qu'à un vrai changement,
-     sinon Kitsune resterait bloqué à sautiller sur place. */
   let derniereBulle = bulle ? (bulle.textContent || '').trim() : '', dernierePause = 0;
   if (bulle) new MutationObserver(() => { const txt = (bulle.textContent || '').trim();
       if (!txt || txt === derniereBulle) return; derniereBulle = txt;
@@ -268,30 +327,38 @@ function renardScene(img, centre, D){
   let dernierXp = hudXp ? xpDe() : 0;
   if (hudXp) new MutationObserver(() => { const x = xpDe(); if (x > dernierXp) humeur.saut = 1; dernierXp = x; }).observe(hudXp, { childList: true, characterData: true, subtree: true });
 
-  /* évolution (comme un Pokémon) */
+  /* ── évolution (comme un Pokémon) : il s'élève, tourbillonne entre l'ancienne et la nouvelle forme, éclat de lumière ── */
   const evoTxt = document.createElement('div');
   evoTxt.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);transform:translateX(-50%);z-index:9000;background:rgba(255,255,255,.96);color:#1d1d2b;border:3px solid #2b3a78;border-radius:14px;padding:12px 16px;font:700 15px system-ui,sans-serif;text-align:center;display:none;max-width:84vw;box-shadow:0 8px 30px rgba(0,0,0,.35)';
   const voile = document.createElement('div');
-  voile.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,0) 0,rgba(6,8,24,.7) 70%);opacity:0;transition:opacity .6s';
-  document.body.append(voile, evoTxt);
+  voile.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 60%,rgba(255,255,255,0) 0,rgba(6,8,24,.75) 70%);opacity:0;transition:opacity .6s';
+  const flash = document.createElement('div');
+  flash.style.cssText = 'position:fixed;inset:0;z-index:8998;pointer-events:none;background:#fff;opacity:0;transition:opacity .5s';
+  document.body.append(voile, flash, evoTxt);
   let evo = null;
   async function evoluer(de, a){
     const [fa, fn] = await Promise.all([texture(de), texture(a)]);
-    evo = { t: 0, fa, fn }; cible = null;
+    evo = { t: 0, fa, fn, a, lev: 0, tour: 0 }; cible = null; file = []; action = null; corde.visible = crochet.visible = false;
     voile.style.opacity = '1'; evoTxt.style.display = 'block'; evoTxt.innerHTML = 'Quoi ? <b>Kitsune</b> évolue !';
   }
   const NOMS = FORMES.map(f => f.nom);
-  function majEvo(d, ec, h){
+  function majEvo(d, centrePx, hPx){
     evo.t += d; const t = evo.t;
-    const montre = f => { U.tex.value = f.t; U.uR.value.copy(f.r); forme = f; };
-    if (t < 1.2) U.uBlanc.value = t / 1.2;
-    else if (t < 5.4) { U.uBlanc.value = 1; const fr = 1.2 + Math.pow((t - 1.2) / 4.2, 2) * 14; montre(Math.sin((t - 1.2) * fr * Math.PI) > 0 ? evo.fn : evo.fa); }
-    else if (!evo.fini) { evo.fini = true; montre(evo.fn);
-      for (let i = 0; i < 60; i++) { const sp = new THREE.Sprite(etMat.clone()); sp.material.color.set(i % 2 ? 0xffe08a : 0xffffff); const k = rnd(.02, .05); sp.scale.set(k * innerHeight / innerWidth, k, 1);
-        sp.position.set(ec.x, ec.y + h * .5, 0); D.scene.add(sp); const a = rnd(0, 6.28), v = rnd(.4, 1.2); etincelles.push({ sp, vx: Math.cos(a) * v * innerHeight / innerWidth, vy: Math.sin(a) * v, t: 0 }); }
-      evoTxt.innerHTML = `Félicitations ! Kitsune est devenu<br><b style="color:#e8601c">${NOMS[palier - 1] || 'Kitsune'}</b> !`; }
+    evo.lev = t < 5.8 ? Math.min(1, evo.lev + d * .8) : Math.max(0, evo.lev - d * .7);
+    if (t < 1.2) { U.uBlanc.value = t / 1.2; }
+    else if (t < 5.4) { U.uBlanc.value = 1;
+      const k = (t - 1.2) / 4.2, vit = 2 + k * k * 22; evo.tour += d * vit;                 // tourne de plus en plus vite
+      montre(Math.cos(evo.tour) > 0 ? evo.fn : evo.fa);
+      if (Math.random() < d * 18) { const a = rnd(0, 6.28), r = hPx * rnd(.9, 1.4);           // lumières aspirées en spirale
+        etincelle(new THREE.Vector2(centrePx.x + Math.cos(a) * r, centrePx.y + Math.sin(a) * r), 0, 0, Math.random() < .5 ? 0xffe08a : 0x9fd8ff, rnd(6, 14), 1.1, { c: centrePx.clone(), a, r }); }
+      if (Math.floor(t * 1.5) !== Math.floor((t - d) * 1.5)) anneau(centrePx, hPx * 1.2, 0xffe6a0); }
+    else if (!evo.fini) { evo.fini = true; evo.tour = 0; montre(evo.fn);
+      flash.style.transition = 'none'; flash.style.opacity = '.9'; requestAnimationFrame(() => { flash.style.transition = 'opacity .9s'; flash.style.opacity = '0'; });
+      anneau(centrePx, hPx * 2.4, 0xffffff); anneau(centrePx, hPx * 1.6, 0xffc860);
+      for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), v = rnd(120, 420); etincelle(centrePx, Math.cos(a) * v, Math.sin(a) * v, i % 3 ? 0xffe08a : 0xffffff, rnd(6, 16), 1.4); }
+      evoTxt.innerHTML = `Félicitations ! Kitsune est devenu<br><b style="color:#e8601c">${NOMS[evo.a - 1] || 'Kitsune'}</b> !`; }
     else if (t < 6.8) U.uBlanc.value = Math.max(0, 1 - (t - 5.4) / 1.2);
-    else if (t > 9) { U.uBlanc.value = 0; voile.style.opacity = '0'; evoTxt.style.display = 'none'; evo = null; humeur.saut = 1; }
+    else if (t > 9.5) { U.uBlanc.value = 0; voile.style.opacity = '0'; evoTxt.style.display = 'none'; evo = null; humeur.saut = 1; attente = 2; }
   }
   window.kitsune3dEvoluer = (de, a) => { if (!evo) evoluer(de || Math.max(1, palier - 1), a || palier); };
   function verifierPalier(){
@@ -304,46 +371,109 @@ function renardScene(img, centre, D){
   new MutationObserver(verifierPalier).observe(img, { attributes: true, attributeFilter: ['data-tier', 'src'] });
   verifierPalier();
 
-  let ph = 0, marche = 0;
+  /* ── grappin : il lance le crochet en haut de la falaise, grimpe à la corde (ou redescend en rappel) ── */
+  function grappin(de, vers, monte){ action = { t: 0, de: { u: de.u, v: de.v }, a: { u: vers[0], v: vers[1] }, monte, dureeG: monte ? 4.2 : 2.4 }; }
+  const lisse = x => x * x * (3 - 2 * x);
+
+  let ph = 0, marche = 0, regard = 0, regardC = 0, regardT = 2;
   D.hooks.push((t, d) => {
     if (!forme) { renard.visible = ombre.visible = false; zone.style.display = 'none'; return; }
     renard.visible = ombre.visible = true; zone.style.display = '';
-    /* comportement */
-    const occupe = evo || humeur.parle > 0;
     if (humeur.parle > 0) humeur.parle -= d;
-    let bouge = false;
-    if (!occupe) {
-      if (!cible) { attente -= d; if (attente <= 0) { if (file.length) cible = file.shift(); else choisir(); } }
-      else { const du = cible[0] - pos.u, dv = cible[1] - pos.v, L = Math.hypot(du, dv * 1.6);
-        if (L < .004) { const pause = cible[2]; cible = null;
-          if (file.length && pause === undefined) cible = file.shift();             // il enchaîne les étapes du voyage
-          else { attente = pause !== undefined ? pause : rnd(2, 7); } }
-        else { const z = D.profondeur(pos.u, pos.v), v = vitesse * (.2 + z * .9) * d;     // plus lent au loin (perspective)
+    let bouge = false, grimpe = 0, penche = 0, lanceur = null;
+    const enVisite = !cible && attente > 0 && visite > 0;
+    if (visite > 0) visite -= d;
+    /* comportement */
+    if (action) {
+      const A = action; A.t += d;
+      const tCorde = A.monte ? 1.4 : .3, fin = tCorde + A.dureeG;
+      dir = A.a.u >= A.de.u ? 1 : -1;
+      if (A.monte && A.t < .5) { penche = -.12 * lisse(A.t / .5) * dir; }                        // prend son élan
+      else if (A.t < tCorde) { penche = .1 * dir; lanceur = A.monte ? lisse((A.t - .5) / .9) : 1; }   // lance le crochet
+      else if (A.t < fin) { const k = lisse((A.t - tCorde) / A.dureeG); pos.u = A.de.u + (A.a.u - A.de.u) * k; pos.v = A.de.v + (A.a.v - A.de.v) * k;
+        grimpe = 1; bouge = true; lanceur = 1; }
+      else if (A.t < fin + .5) { lanceur = 1; A.rentre = (A.t - fin) / .5; }                        // ramène la corde
+      else { action = null; corde.visible = crochet.visible = false; pos.u = A.a.u; pos.v = A.a.v; suivant(); }
+      A.lanceur = lanceur;
+    } else if (!evo && humeur.parle <= 0) {
+      if (!cible) { attente -= d; if (attente <= 0) suivant(); }
+      else { const du = cible.u - pos.u, dv = cible.v - pos.v, L = Math.hypot(du, dv * 1.6);
+        if (L < .004) { const c = cible; cible = null;
+          if (c.grappin) grappin(c, c.vers, c.grappin === 'monte');
+          else if (c.pause !== undefined) { attente = c.pause; if (c.chateau) { visite = c.pause; humeur.saut = 1; } }
+          else if (file.length) cible = file.shift();
+          else attente = rnd(2, 7); }
+        else { const z = D.profondeur(pos.u, pos.v), v = vitesse * (.2 + z * .9) * d;
           pos.u += du / L * Math.min(v, L); pos.v += dv / L * Math.min(v, L) / 1.6; bouge = true; if (Math.abs(du) > .002) dir = du > 0 ? 1 : -1; } } }
     marche += ((bouge ? 1 : 0) - marche) * Math.min(1, d * 6);
-    ph += d * 9 * marche;
-    /* sautille quand il parle, saut au toucher / XP */
+    ph += d * (grimpe ? 7 : 9) * marche;
+    /* sauts */
     let saut = 0;
     if (humeur.parle > 0) saut = Math.abs(Math.sin(t * 7)) * .015;
     if (humeur.saut > 0) { humeur.saut = Math.max(0, humeur.saut - d * 1.8); saut = Math.sin((1 - humeur.saut) * Math.PI) * .09; if (humeur.saut === 0) humeur.ecrase = 1; }
     humeur.ecrase = Math.max(0, humeur.ecrase - d * 5);
+    /* tête : regarde autour, hoche quand il parle, lève les yeux vers le château */
+    regardT -= d; if (regardT < 0) { regardC = rnd(-.22, .22); regardT = rnd(1.5, 4); }
+    regard += (regardC - regard) * Math.min(1, d * 3);
+    let tete = marche > .5 ? Math.sin(ph * .5) * .05 : regard, hoche = marche > .5 ? Math.abs(Math.sin(ph)) * .008 : Math.sin(t * 1.3) * .004;
+    if (humeur.parle > 0) { tete = Math.sin(t * 4) * .12; hoche = Math.sin(t * 9) * .014; }
+    if (enVisite) { tete = Math.sin(t * .8) * .18; hoche = .012; }
+    if (grimpe) { tete = Math.sin(ph * .5) * .08; }
+    U.uTete.value = tete; U.uHoche.value = hoche;
+    /* ailes / objets */
+    const R = forme.rig;
+    let bat = 0;
+    if (R.ail === 2) bat = .1 + Math.sin(t * (evo ? 12 : marche > .5 || grimpe ? 7 : enVisite ? 6 : 3)) * (evo || enVisite ? .34 : .2);
+    else if (R.ail === 1) bat = Math.sin(t * 1.6) * .05 + Math.sin(ph) * .05 * marche + (grimpe ? Math.sin(ph) * .12 : 0) + (humeur.parle > 0 ? Math.sin(t * 5) * .08 : 0);
+    U.uBat.value = bat;
+    U.uQueue.value = t * (marche > .5 ? 6 : humeur.parle > 0 || enVisite ? 8 : 2.6);
+    U.uPenche.value = penche + (grimpe ? Math.sin(ph) * .06 : 0);
+    /* caméra : quand Kitsune s'éloigne (château, falaise), elle zoome doucement et le suit */
+    const z = D.profondeur(pos.u, pos.v), base = .07 + Math.pow(z, 1.5) * .5;
+    { const cm = D.U.uCam.value, cov = D.U.uCover.value, Z = Math.min(2.4, Math.max(1, .3 / base));
+      cm.z += (Z - cm.z) * Math.min(1, d * .8);
+      const hx = .5 * cov.x / cm.z, hy = .5 * cov.y / cm.z;
+      const cx = cm.z > 1.01 ? Math.min(1 - hx, Math.max(hx, pos.u)) : .5, cy = cm.z > 1.01 ? Math.min(1 - hy, Math.max(hy, 1 - pos.v + .2 * cov.y / cm.z)) : .5;
+      cm.x += (cx - cm.x) * Math.min(1, d * 1.2); cm.y += (cy - cm.y) * Math.min(1, d * 1.2); }
     /* place à l'écran, taille selon la distance */
-    const z = D.profondeur(pos.u, pos.v), ec = D.ecran(pos.u, pos.v, z);
-    const h = (.07 + Math.pow(z, 1.5) * .5) * ec.s, w = h * forme.asp * innerHeight / innerWidth;
-    renard.position.set(ec.x, ec.y + saut * 2, 0); renard.scale.set(w, h, 1);
-    U.uFlip.value += ((dir > 0 ? 1 : -1) - U.uFlip.value) * Math.min(1, d * 8);           // se retourne en douceur
-    U.uPh.value = ph; U.uMarche.value = marche; U.uT.value = t; U.uEcrase.value = humeur.ecrase;
-    ombre.position.set(ec.x, ec.y + h * .01, 0); ombre.scale.set(w * .9, h * .1, 1); ombre.material.opacity = .45 * (1 - saut * 4);
-    if (evo) majEvo(d, ec, h);
-    for (let i = etincelles.length - 1; i >= 0; i--) { const e = etincelles[i]; e.t += d; e.vy -= d * .8; e.sp.position.x += e.vx * d; e.sp.position.y += e.vy * d;
-      e.sp.material.opacity = Math.max(0, 1 - e.t / 1.3); if (e.t > 1.3) { D.scene.remove(e.sp); etincelles.splice(i, 1); } }
+    const ec = D.ecran(pos.u, pos.v, z);
+    const h = base * ec.s, w = h * forme.asp * ASP();
+    const lev = evo ? lisse(evo.lev) * .14 : 0;
+    renard.position.set(ec.x, ec.y + saut * 2 + lev, 0); renard.scale.set(w, h, 1);
+    if (evo && evo.t > 1.2 && evo.t < 5.4) U.uFlip.value = Math.cos(evo.tour) >= 0 ? Math.max(.08, Math.abs(Math.cos(evo.tour))) : -Math.max(.08, Math.abs(Math.cos(evo.tour)));
+    else U.uFlip.value += ((dir > 0 ? 1 : -1) - U.uFlip.value) * Math.min(1, d * 8);
+    U.uPh.value = ph; U.uMarche.value = grimpe ? .8 : marche; U.uT.value = t; U.uEcrase.value = humeur.ecrase;
+    ombre.visible = !grimpe; ombre.position.set(ec.x, ec.y + h * .01, 0); ombre.scale.set(w * .9, h * .1, 1); ombre.material.opacity = .45 * Math.max(0, 1 - saut * 4 - lev * 5);
+    /* corde et grappin */
+    if (action && action.lanceur !== null && action.lanceur !== undefined) {
+      const A = action, zh = D.profondeur(A.monte ? A.a.u : A.de.u, A.monte ? A.a.v : A.de.v);
+      const haut = A.monte ? A.a : A.de, eh = D.ecran(haut.u, haut.v - .012, zh), ancre = versPx(eh.x, eh.y);
+      const main = versPx(ec.x + w * .22 * (dir > 0 ? 1 : -1), ec.y + h * .72);
+      let bout = ancre;
+      if (A.monte && A.lanceur < 1) { const k = A.lanceur; bout = main.clone().lerp(ancre, k); bout.y += Math.sin(k * Math.PI) * 60; }   // vol du crochet en arc
+      if (A.rentre !== undefined) bout = ancre.clone().lerp(main, A.rentre);
+      const ep = Math.max(2.5, h * innerHeight * .014);
+      tracerCorde(main, bout, ep); crochet.visible = true; crochet.position.set(bout.x, bout.y, 0);
+      const ch = Math.max(12, h * innerHeight * .09); crochet.scale.set(ch, ch, 1);
+      crochet.rotation.z = Math.atan2(bout.y - main.y, bout.x - main.x) - Math.PI / 2;
+    }
+    /* évolution, étincelles, anneaux */
+    const cPx = versPx(ec.x, ec.y + lev + h * .5), hPx = h * innerHeight / 2;
+    if (evo) majEvo(d, cPx, hPx);
+    for (let i = etincelles.length - 1; i >= 0; i--) { const e = etincelles[i]; e.t += d;
+      if (e.spirale) { const s = e.spirale, k = Math.min(1, e.t / e.vie); s.a += d * 5; const r = s.r * (1 - k); e.sp.position.set(s.c.x + Math.cos(s.a) * r, s.c.y + Math.sin(s.a) * r, 0); e.sp.material.opacity = Math.sin(k * Math.PI); }
+      else { e.vy -= d * 260; e.sp.position.x += e.vx * d; e.sp.position.y += e.vy * d; e.sp.material.opacity = Math.max(0, 1 - e.t / e.vie); }
+      if (e.t > e.vie) { px.remove(e.sp); etincelles.splice(i, 1); } }
+    for (let i = anneaux.length - 1; i >= 0; i--) { const a = anneaux[i]; a.t += d; const k = a.t / .9; a.m.scale.setScalar(a.taille * (.2 + k * 1.2)); a.m.material.opacity = Math.max(0, 1 - k);
+      if (k >= 1) { px.remove(a.m); anneaux.splice(i, 1); } }
     /* zone cliquable */
-    const px = (ec.x + 1) / 2 * innerWidth, py = (1 - (ec.y + saut * 2 + 1) / 2) * innerHeight, pw = w / 2 * innerWidth, phh = h / 2 * innerHeight;
+    const zx = (ec.x + 1) / 2 * innerWidth, zy = (1 - (ec.y + saut * 2 + lev + 1) / 2) * innerHeight, pw = w / 2 * innerWidth, phh = h / 2 * innerHeight;
     if (indice) indice.style.visibility = h > .22 ? '' : 'hidden';
-    zone.style.left = (px - pw / 2) + 'px'; zone.style.top = (py - phh) + 'px'; zone.style.width = pw + 'px'; zone.style.height = phh + 'px';
+    zone.style.left = (zx - pw / 2) + 'px'; zone.style.top = (zy - phh) + 'px'; zone.style.width = pw + 'px'; zone.style.height = phh + 'px';
   });
   window.kitsune3d = { palier: () => palier, forme: () => NOMS[palier - 1], parler: s => { humeur.parle = s || 2; }, humeur, pos,
-    aller: (u, v) => { file = []; cible = [u, v]; }, chateau: () => voyage(), forcer: p => { if (evo) return; palier = p; poser(p); } };
+    etat: () => ({ action: action && { t: action.t, monte: action.monte }, cible, file: file.length, evo: !!evo }),
+    aller: (u, v) => { file = []; cible = P([u, v]); }, chateau: () => voyage(), grimper: () => { voyage(); while (cible && !cible.grappin) cible = file.shift(); if (cible) { pos.u = cible.u; pos.v = cible.v + .002; } }, forcer: p => { if (evo) return; palier = p; poser(p); } };
 }
 
 /* ════════════════════════════ KITSUNE EN 3D ════════════════════════════ */
