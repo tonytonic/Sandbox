@@ -237,10 +237,17 @@ function renardScene(img, centre, D){
 
   /* il parle (bulle) / XP gagnée → il s'arrête et sautille */
   const bulle = document.getElementById('kitsune-bubble-text');
-  if (bulle) new MutationObserver(() => { const n = (bulle.textContent || '').trim().length; humeur.parle = Math.min(5, Math.max(1.5, n * .04)); })
+  /* Fox réécrit la bulle et l'XP toutes les 5 s même quand rien ne change : on ne réagit qu'à un vrai changement,
+     sinon Kitsune resterait bloqué à sautiller sur place. */
+  let derniereBulle = bulle ? (bulle.textContent || '').trim() : '', dernierePause = 0;
+  if (bulle) new MutationObserver(() => { const txt = (bulle.textContent || '').trim();
+      if (!txt || txt === derniereBulle) return; derniereBulle = txt;
+      const now = performance.now(); if (now - dernierePause < 15000) return; dernierePause = now;
+      humeur.parle = Math.min(3, Math.max(1.2, txt.length * .025)); })
     .observe(bulle, { childList: true, characterData: true, subtree: true });
-  const hudXp = document.getElementById('hud-xp');
-  if (hudXp) new MutationObserver(() => { humeur.saut = 1; }).observe(hudXp, { childList: true, characterData: true, subtree: true });
+  const hudXp = document.getElementById('hud-xp'), xpDe = () => parseFloat((hudXp.textContent || '').replace(/[^\d.]/g, '')) || 0;
+  let dernierXp = hudXp ? xpDe() : 0;
+  if (hudXp) new MutationObserver(() => { const x = xpDe(); if (x > dernierXp) humeur.saut = 1; dernierXp = x; }).observe(hudXp, { childList: true, characterData: true, subtree: true });
 
   /* évolution (comme un Pokémon) */
   const evoTxt = document.createElement('div');
