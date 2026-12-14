@@ -1,6 +1,6 @@
 /* SimulHeures — Kitsune et son décor en 3D (Sandbox, 14/12/2026)
    On passe le Fox 2D en 3D façon dessin animé, sans rien changer à ce que fait Fox :
-   - #bg-decor (image de saison) est remplacé par un décor 3D derrière l'écran ;
+   - #bg-decor (image de saison) garde son dessin mais prend du relief (carte de profondeur + parallaxe) ;
    - #kitsune-svg (image du renard) est remplacé par Kitsune en 3D, au même endroit :
      il garde le flottement, le clic (popup Fox) et les classes CSS du 2D.
    - Kitsune parle : quand la bulle #kitsune-bubble-text change, sa bouche bouge le temps de la phrase.
@@ -36,162 +36,102 @@ function haloTex(){
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); haloTex.t = new THREE.CanvasTexture(cv); return haloTex.t;
 }
-function texteTex(txt, { w = 320, h = 176, fond = '#6b3e1c', coul = '#ffd97a', taille = 58 } = {}){
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d');
-  x.fillStyle = fond; x.fillRect(0, 0, w, h); x.strokeStyle = '#3f220c'; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10);
-  x.fillStyle = coul; x.font = `900 ${taille}px system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const l = String(txt).split('\n'); l.forEach((s, i) => x.fillText(s, w / 2, h / 2 + (i - (l.length - 1) / 2) * taille * 1.05 + 3));
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-/* ════════════════════════════ LE DÉCOR 3D (remplace l'image de saison) ════════════════════════════ */
+/* ════════════════════════════ LE DÉCOR EN RELIEF (ton image de saison, avec de la profondeur) ════════════════════════════
+   On garde l'image de saison telle quelle (#bg-decor). À côté de chaque image, une carte de profondeur
+   (fox-bg-xxx-depth.png : blanc = proche, noir = loin) dit à quelle distance est chaque pixel.
+   Le décor est redessiné en WebGL : quand la « caméra » bouge un peu, le premier plan glisse plus que
+   le fond (parallaxe), avec gestion des recouvrements. Ça donne un vrai effet de profondeur sans
+   changer le dessin. La caméra respire doucement ; elle suit aussi l'inclinaison du téléphone
+   (gyroscope) ou la souris sur ordinateur. Si la carte manque, l'image 2D reste affichée. */
 function decor3D(){
-  const bg = document.getElementById('bg-decor');
-  const P = {
-    hiver:     { ciel1:0x14235e, ciel2:0x8a78e0, sol:0xeef4ff, solB:0xc9d7f2, pin:0x23604a, roche:0x8fa0c8, eau:0x7ccaff, neige:true },
-    printemps: { ciel1:0x5aa6ee, ciel2:0xd8eeff, sol:0x8fd273, solB:0x70b65c, pin:0x2f8a4a, roche:0xa09a92, eau:0x5ab8ff, neige:false },
-    ete:       { ciel1:0x3f92e6, ciel2:0xffe3ad, sol:0xa3d266, solB:0x88bb58, pin:0x2e7d3a, roche:0xa89e8e, eau:0x46b4ff, neige:false },
-    automne:   { ciel1:0x2c3266, ciel2:0xeb915e, sol:0xbd9152, solB:0xa07440, pin:0x3b6b3f, roche:0x8e837a, eau:0x5aa0d0, neige:false },
-  }[SAISON];
+  const bg = document.getElementById('bg-decor'); if (!bg) return;
   const cv = document.createElement('canvas'); cv.id = 'fox3d-decor';
-  cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:-998;pointer-events:none;display:block';
+  cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:-998;pointer-events:none;display:block;opacity:0;transition:opacity .8s ease';
   document.body.insertBefore(cv, document.body.firstChild);
-  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); r.outputColorSpace = THREE.SRGBColorSpace;
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-  if (bg) bg.style.display = 'none';
-  const scene = new THREE.Scene(); scene.fog = new THREE.Fog(P.ciel2, 50, 170);
-  const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
-  const taille = () => { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 62 : 48; cam.updateProjectionMatrix(); };
-  addEventListener('resize', taille); taille();
-  scene.add(new THREE.HemisphereLight(0xffffff, P.solB, 1.3));
-  const sun = new THREE.DirectionalLight(0xfff0d8, 1.5); sun.position.set(18, 30, 12); scene.add(sun);
-  const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
-  const B = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
+  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'low-power' });
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  const U = { tCol: { value: null }, tDep: { value: null }, uCover: { value: new THREE.Vector2(1, 1) }, uOff: { value: new THREE.Vector2() },
+              uZoom: { value: 0 }, uFocus: { value: .55 }, uC: { value: new THREE.Vector2(.5, .6) }, uT: { value: 0 } };
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tCol, tDep; uniform vec2 uCover, uOff, uC; uniform float uZoom, uFocus, uT; varying vec2 vUv;
+      float D(vec2 p){ return pow(texture2D(tDep, p).r, 0.75); }
+      vec2 P(vec2 b, float z){ float k = z - uFocus; return uC + (b - uC - uOff * k) / (1.0 + uZoom * k); }
+      void main(){
+        vec2 b = 0.5 + (vUv - 0.5) * uCover;
+        float z0 = 1.0, z1 = 1.0;
+        for (int i = 1; i <= 26; i++) { z1 = 1.0 - float(i) / 26.0; if (D(P(b, z1)) >= z1) break; z0 = z1; }
+        for (int k = 0; k < 5; k++) { float m = (z0 + z1) * 0.5; if (D(P(b, m)) >= m) z1 = m; else z0 = m; }
+        vec2 p = clamp(P(b, z1), 0.001, 0.999);
+        vec4 c = texture2D(tCol, p);
+        float l = dot(c.rgb, vec3(.3, .59, .11));
+        c.rgb *= 1.0 + smoothstep(.72, .98, l) * 0.12 * sin(uT * 2.2 + p.x * 37.0 + p.y * 53.0);   // les lumières scintillent
+        gl_FragColor = c;
+      #include <colorspace_fragment>
+      }` })));
 
-  /* ciel en dégradé, étoiles */
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { c1: { value: new THREE.Color(P.ciel1) }, c2: { value: new THREE.Color(P.ciel2) } },
-    vertexShader: 'varying float vy; void main(){ vy = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 c1; uniform vec3 c2; varying float vy; void main(){ gl_FragColor = vec4(mix(c2, c1, smoothstep(-0.05, 0.5, vy)), 1.0);\n#include <colorspace_fragment>\n}' })));
-  if (SAISON === 'hiver' || SAISON === 'automne') {
-    const n = 450, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const t = Math.random() * 6.28, p = Math.random() * 1.1 + 0.2; pos.set([Math.cos(t) * Math.cos(p) * 380, Math.sin(p) * 380, Math.sin(t) * Math.cos(p) * 380], i * 3); }
+  /* flocons devant/derrière le décor, chacun à sa profondeur */
+  let neige = null; const NZ = [];
+  if (SAISON === 'hiver') {
+    const n = 110, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { NZ.push({ x: rnd(-1.1, 1.1), y: rnd(-1.1, 1.1), z: Math.random(), v: rnd(.05, .12) }); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, fog: false, transparent: true, opacity: .8 })));
+    neige = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex(), color: 0xffffff, size: 7, sizeAttenuation: false, transparent: true, opacity: .85, depthWrite: false, depthTest: false }));
+    scene.add(neige);
   }
 
-  /* chemin pavé qui part du bas de l'écran vers le château, comme sur le décor 2D */
-  const courbe = new THREE.CatmullRomCurve3([[0,0,6],[1.5,0,-6],[-2.5,0,-18],[2,0,-30],[-1,0,-44],[3,0,-58],[0,0,-70]].map(p => new THREE.Vector3(p[0], 0, p[2])));
-  const ECH = []; for (let i = 0; i <= 200; i++) ECH.push(courbe.getPointAt(i / 200));
-  const distC = (x, z) => { let d = 1e9; for (const p of ECH) { const v = (p.x - x) ** 2 + (p.z - z) ** 2; if (v < d) d = v; } return Math.sqrt(d); };
-  const solY = (x, z) => { const col = z < -62 ? Math.min(6, (-62 - z) * 0.35) * Math.max(0, 1 - Math.abs(x) / 30) : 0; const lo = Math.min(1, Math.max(0, (distC(x, z) - 3) / 8));
-    return col + Math.max(0, (Math.sin(x * 0.17) * Math.cos(z * 0.12) * 1.8 + Math.sin(x * 0.06 + z * 0.05) * 2.4 + 1.4) * lo); };
-  {
-    const g = new THREE.PlaneGeometry(220, 200, 80, 80); g.rotateX(-Math.PI / 2); g.translate(0, 0, -50);
-    const a = g.attributes.position, col = new Float32Array(a.count * 3), c1 = new THREE.Color(P.sol), c2 = new THREE.Color(P.solB), c = new THREE.Color();
-    for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), y = solY(x, z); a.setY(i, y); c.copy(c1).lerp(c2, Math.min(1, Math.max(0, (Math.sin(x * .3) * Math.cos(z * .25) + 1) * .25))); col.set([c.r, c.g, c.b], i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-    scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
-    const geo = new THREE.CylinderGeometry(1, 1, 0.14, 9), tons = [0xc89a6a, 0xb98a5c, 0xd4a876, 0xa97c52].map(c => M(c));
-    const L = courbe.getLength(), n = Math.floor(L / 0.95);
-    for (let i = 0; i < n; i++) { const t = i / n, p = courbe.getPointAt(t), tg = courbe.getTangentAt(t);
-      for (const s of [-1, 1]) { const k = rnd(0.45, 0.6), m = new THREE.Mesh(geo, tons[(i * 3 + (s > 0)) % 4]); const o = s * 0.62 + rnd(-.08, .08);
-        m.position.set(p.x - tg.z * o, solY(p.x, p.z) + 0.07, p.z + tg.x * o); m.scale.set(k, 1, k * rnd(.8, 1.05)); m.rotation.y = Math.random() * 3; scene.add(m); } }
+  let iw = 2, ih = 3, pret = false;
+  const taille = () => { const w = innerWidth, h = innerHeight; r.setSize(w, h, false);
+    const as = w / h, ai = iw / ih, m = 0.93;                     // 7 % de marge pour que les bords ne se voient jamais
+    U.uCover.value.set(as > ai ? m : m * as / ai, as > ai ? m * ai / as : m); };
+  addEventListener('resize', taille);
+
+  const tl = new THREE.TextureLoader();
+  let charge = 0;
+  function charger(){
+    const src = bg.getAttribute('src'); if (!src) return;
+    const dep = src.replace(/(\.[a-z0-9]+)(\?.*)?$/i, '-depth.png'), id = ++charge;
+    Promise.all([tl.loadAsync(src), tl.loadAsync(dep)]).then(([c, d]) => {
+      if (id !== charge) return;
+      c.colorSpace = THREE.SRGBColorSpace; c.minFilter = THREE.LinearFilter; c.generateMipmaps = false;
+      [U.tCol.value, U.tDep.value].forEach(t => t && t.dispose());
+      U.tCol.value = c; U.tDep.value = d; iw = c.image.width; ih = c.image.height; taille();
+      pret = true; cv.style.opacity = '1'; bg.style.visibility = 'hidden';
+    }).catch(e => { console.warn('[Kitsune 3D] pas de carte de profondeur pour', src, e); pret = false; cv.style.opacity = '0'; bg.style.visibility = ''; });
   }
-  const pin = (x, z, s) => { const g = new THREE.Group(); g.position.set(x, solY(x, z), z);
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, 1, 6), M(0x5a3418)); tr.position.y = .5; g.add(tr); const h = rnd(2.4, 3.6);
-    for (let k = 0; k < 3; k++) { const rr = 1.35 - k * .33, c = new THREE.Mesh(new THREE.ConeGeometry(rr, h * .5, 9), M(SAISON === 'automne' && Math.random() < .5 ? 0xd9661f : P.pin)); c.position.y = 1 + k * h * .27 + h * .2; g.add(c);
-      if (P.neige) { const s2 = new THREE.Mesh(new THREE.ConeGeometry(rr * .55, h * .2, 9), M(0xffffff)); s2.position.y = c.position.y + h * .16; g.add(s2); } }
-    g.scale.setScalar(s); scene.add(g); return g; };
-  for (let i = 0; i < 130; i++) { const x = rnd(-60, 60), z = rnd(-120, 12); if (distC(x, z) < 4.5 || (Math.abs(x) < 12 && z < -64)) continue; pin(x, z, rnd(.8, 1.7)); }
+  new MutationObserver(charger).observe(bg, { attributes: true, attributeFilter: ['src'] });
+  charger();
 
-  /* grand sapin (fêtes), coffre au trésor, lanternes, panneau, cascade, château */
-  const anim = [];
-  const sapin = new THREE.Group(); sapin.position.set(-6.5, 0, -4);
-  { for (let k = 0; k < 4; k++) { const rr = 2.4 - k * .5, c = new THREE.Mesh(new THREE.ConeGeometry(rr, 2.3, 12), M(P.pin)); c.position.y = 1.6 + k * 1.15; sapin.add(c);
-      if (P.neige) { const s2 = new THREE.Mesh(new THREE.ConeGeometry(rr * .5, .9, 12), M(0xffffff)); s2.position.y = c.position.y + .75; sapin.add(s2); } }
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(.3, .4, 1.2, 8), M(0x5a3418)); tr.position.y = .6; sapin.add(tr);
-    if (FETES || SAISON === 'hiver') { const cols = [0xff3030, 0xffc830, 0xffffff, 0xd62a2a, 0x4ab0ff]; const boules = [];
-      for (let k = 0; k < 28; k++) { const hh = rnd(1.3, 5.4), rr = Math.max(.35, 2.3 - (hh - 1.1) * .45), a = rnd(0, 6.28);
-        const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(.1, .18), 12, 10), M(cols[k % 5], { emissive: cols[k % 5], emissiveIntensity: .4, roughness: .3, metalness: .3 })); b.position.set(Math.cos(a) * rr, hh, Math.sin(a) * rr); sapin.add(b); boules.push(b); }
-      anim.push(t => boules.forEach((b, i) => b.material.emissiveIntensity = .25 + Math.max(0, Math.sin(t * 3 + i)) * .7)); }
-    const et = new THREE.Mesh(new THREE.OctahedronGeometry(.42), B(0xffe066)); et.position.y = 6.5; et.scale.set(1, 1.3, .5); sapin.add(et); anim.push(t => et.rotation.y = t);
-    if (FETES) for (let k = 0; k < 6; k++) { const s = rnd(.5, .85), cols = [0xd62a2a, 0x2f9a5a, 0xffc830, 0x3a6ad6], g = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.BoxGeometry(s, s * .8, s), M(cols[k % 4])); b.position.y = s * .4; g.add(b);
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * .82, s * .18), M(0xffd84a)); r1.position.y = s * .4; g.add(r1);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(s * .18, s * .82, s * 1.02), M(0xffd84a)); r2.position.y = s * .4; g.add(r2);
-      g.position.set(Math.cos(k) * 2.6, 0, Math.sin(k) * 2.6); g.rotation.y = rnd(0, 3); sapin.add(g); }
-    scene.add(sapin); }
-  { const c = new THREE.Group(); c.position.set(6, solY(6, -9), -9); c.rotation.y = -.6;
-    const bois = M(0x8a4f1e), or = M(0xe0b030, { metalness: .8, roughness: .3, emissive: 0x5a3a00, emissiveIntensity: .4 });
-    const ca = new THREE.Mesh(new THREE.BoxGeometry(2, 1.1, 1.3), bois); ca.position.y = .55; c.add(ca);
-    for (const xx of [-.85, .85]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.14, 1.34), or); b.position.set(xx, .55, 0); c.add(b); }
-    const cv2 = new THREE.Mesh(new THREE.CylinderGeometry(.66, .66, 2, 16, 1, false, 0, Math.PI), bois); cv2.rotation.z = Math.PI / 2; cv2.position.set(0, 1.15, -.55); cv2.rotation.x = -1.1; c.add(cv2);
-    for (let k = 0; k < 40; k++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .04, 12), or); p.position.set(rnd(-.8, .8), 1.08 + Math.random() * .3, rnd(-.45, .45)); p.rotation.set(rnd(-.5, .5), 0, rnd(-.5, .5)); c.add(p); }
-    const l = new THREE.PointLight(0xffc040, 3, 7); l.position.set(0, 1.7, 0); c.add(l); anim.push(t => l.intensity = 2.6 + Math.sin(t * 3) * .7);
-    scene.add(c); }
-  for (let k = 0; k < 7; k++) { const t = .05 + k * .13, p = courbe.getPointAt(t), tg = courbe.getTangentAt(t), s = k % 2 ? 1 : -1;
-    const x = p.x - tg.z * 2.6 * s, z = p.z + tg.x * 2.6 * s, g = new THREE.Group(); g.position.set(x, solY(x, z), z);
-    const po = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, 2.2, 8), M(0x2b2b33, { metalness: .5 })); po.position.y = 1.1; g.add(po);
-    const ve = new THREE.Mesh(new THREE.BoxGeometry(.36, .46, .36), B(0xffcf6a)); ve.position.y = 2.45; g.add(ve);
-    const to = new THREE.Mesh(new THREE.ConeGeometry(.36, .3, 4), M(0x2b2b33)); to.position.y = 2.85; to.rotation.y = Math.PI / 4; g.add(to);
-    const ha = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffc860, transparent: true, depthWrite: false, opacity: .8 })); ha.scale.set(2.4, 2.4, 1); ha.position.y = 2.45; g.add(ha);
-    anim.push(tt => ha.material.opacity = .65 + Math.sin(tt * 6 + k) * .12); scene.add(g); }
-  { const x = 4.8, z = -20, g = new THREE.Group(); g.position.set(x, solY(x, z), z);
-    const po = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 2.6, 8), M(0x6b3e1c)); po.position.y = 1.3; g.add(po);
-    const txt = FETES ? (mois === 0 || jour >= 26 ? 'Bonne\nAnnée !' : 'Joyeuses\nfêtes !') : { hiver: 'Bel\nhiver !', printemps: 'Beau\nprintemps !', ete: 'Bel\nété !', automne: 'Bel\nautomne !' }[SAISON];
-    const bois = M(0x6b3e1c), pan = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, .12), [bois, bois, bois, bois, B(0xffffff, { map: texteTex(txt) }), bois]); pan.position.y = 2.4; pan.rotation.z = -.06; g.add(pan);
-    g.rotation.y = -.5; scene.add(g); }
-  { const cx = -15, cz = -40;
-    for (let k = 0; k < 12; k++) { const ro = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(1.8, 3), 1), M(P.roche)); ro.position.set(cx + rnd(-8, 8), rnd(1, 4.5), cz - rnd(2, 5)); ro.scale.set(1.3, rnd(1.1, 1.8), 1); scene.add(ro);
-      if (P.neige) { const n = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 1), M(0xffffff)); n.position.copy(ro.position).add(new THREE.Vector3(0, ro.scale.y * 2.1, 0)); n.scale.set(1.5, .35, 1.2); scene.add(n); } }
-    const c2 = document.createElement('canvas'); c2.width = 64; c2.height = 256; const x = c2.getContext('2d');
-    for (let i = 0; i < 64; i++) { x.fillStyle = `rgba(${200 + Math.random() * 55},${230 + Math.random() * 25},255,${.5 + Math.random() * .5})`; x.fillRect(i, 0, 1, 256); }
-    for (let i = 0; i < 120; i++) { x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 2, 6 + Math.random() * 16); }
-    const tx = new THREE.CanvasTexture(c2); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(2, 1);
-    const ch = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 7.5), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: .92 })); ch.position.set(cx, 3.6, cz - 1.6); scene.add(ch);
-    anim.push((t, dt) => tx.offset.y += dt * 1.4);
-    const ba = new THREE.Mesh(new THREE.CircleGeometry(5, 28), new THREE.MeshStandardMaterial({ color: P.eau, transparent: true, opacity: .85, roughness: .1, metalness: .2 })); ba.rotation.x = -Math.PI / 2; ba.position.set(cx, solY(cx, cz + 3) + .08, cz + 3); scene.add(ba); }
-  { const cz = -82, ch = new THREE.Group(); ch.position.set(0, solY(0, cz), cz);
-    const pi = M(0xeadcc4), toit = M(0x2f4fa8, { roughness: .5 }), fen = B(0xffd36b);
-    const mur = new THREE.Mesh(new THREE.BoxGeometry(12, 3.4, 3), pi); mur.position.y = 1.7; ch.add(mur);
-    const tour = (tx, tz, r, h) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h, 16), pi); t.position.set(tx, h / 2, tz); ch.add(t);
-      const to = new THREE.Mesh(new THREE.ConeGeometry(r * 1.35, h * .55, 16), toit); to.position.set(tx, h * 1.27, tz); ch.add(to);
-      if (P.neige) { const n = new THREE.Mesh(new THREE.ConeGeometry(r * .75, h * .2, 16), M(0xffffff)); n.position.set(tx, h * 1.47, tz); ch.add(n); }
-      const dr = new THREE.Mesh(new THREE.PlaneGeometry(.8, .45), new THREE.MeshStandardMaterial({ color: 0xd62a2a, side: THREE.DoubleSide })); dr.position.set(tx + .42, h * 1.55 + .85, tz); ch.add(dr); anim.push(t2 => dr.rotation.y = Math.sin(t2 * 3 + tx) * .4);
-      for (let w = 0; w < 3; w++) { const f = new THREE.Mesh(new THREE.BoxGeometry(.3, .5, .1), fen); const a = w * .7 - .7; f.position.set(tx + Math.sin(a) * r, h * (.45 + w * .15), tz + Math.cos(a) * r); f.lookAt(tx + Math.sin(a) * r * 3, f.position.y, tz + Math.cos(a) * r * 3); ch.add(f); } };
-    tour(-6, 0, 1.3, 7); tour(6, 0, 1.3, 7); tour(-3.2, -2.5, 1.1, 9); tour(3.2, -2.5, 1.1, 9); tour(0, -3.5, 1.9, 12);
-    if (FETES) { const co = new THREE.Mesh(new THREE.TorusGeometry(.9, .22, 10, 20), M(0x2f7a3a)); co.position.set(0, 3.3, 1.6); ch.add(co); }
-    const lu = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffe08a, transparent: true, opacity: .35, depthWrite: false })); lu.scale.set(24, 18, 1); lu.position.set(0, 6, -1); ch.add(lu);
-    scene.add(ch); }
+  /* inclinaison du téléphone / souris */
+  const incl = { x: 0, y: 0 }, lisse = { x: 0, y: 0 }; let ref = null;
+  addEventListener('deviceorientation', e => { if (e.gamma == null) return;
+    if (!ref) ref = { g: e.gamma, b: e.beta };
+    ref.g += (e.gamma - ref.g) * .004; ref.b += (e.beta - ref.b) * .004;        // le point neutre suit lentement ta façon de tenir le téléphone
+    incl.x = Math.max(-1, Math.min(1, (e.gamma - ref.g) / 18)); incl.y = Math.max(-1, Math.min(1, (e.beta - ref.b) / 18)); });
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; incl.x = (e.clientX / innerWidth - .5) * 2; incl.y = (e.clientY / innerHeight - .5) * 2; }, { passive: true });
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && !LS.get('FOX_3D_GYRO')) {
+    addEventListener('pointerdown', function demande(){                         // iPhone : Safari demande l'accord une fois
+      removeEventListener('pointerdown', demande);
+      DeviceOrientationEvent.requestPermission().then(s => LS.set('FOX_3D_GYRO', s)).catch(() => LS.set('FOX_3D_GYRO', 'denied'));
+    }, { once: true });
+  }
 
-  let neige = null;
-  if (P.neige) { const n = 1100, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set([rnd(-35, 35), rnd(0, 28), rnd(-90, 10)], i * 3);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    neige = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex(), color: 0xffffff, size: .3, transparent: true, depthWrite: false })); scene.add(neige); }
-  const feux = []; let feuT = 1;
-  const feu = () => { const n = 80, pos = new Float32Array(n * 3), vel = [], cx = rnd(-30, 30), cy = rnd(24, 36), cz = rnd(-100, -80);
-    for (let i = 0; i < n; i++) { pos.set([cx, cy, cz], i * 3); const t = rnd(0, 6.28), p = Math.acos(rnd(-1, 1)), v = rnd(6, 9); vel.push([Math.sin(p) * Math.cos(t) * v, Math.cos(p) * v, Math.sin(p) * Math.sin(t) * v]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const cols = [0xffd84a, 0xff5ad1, 0x5ad1ff, 0xff7a2a, 0x9dff5a, 0xffffff];
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex(), color: cols[Math.floor(Math.random() * cols.length)], size: 1.2, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-    scene.add(pts); feux.push({ pts, vel, t: 0 }); };
-
-  /* caméra : vue depuis le bas du chemin vers le château, qui respire doucement */
-  let last = performance.now(), t = 0, acc = 0;
+  let t0 = performance.now(), acc = 0, prec = t0;
   function boucle(now){
     requestAnimationFrame(boucle);
-    const dt = Math.min(.05, (now - last) / 1000); last = now; acc += dt; t += dt;
-    if (acc < 1 / 30) return; const d = acc; acc = 0;   // 30 images/s suffisent pour le fond
-    if (document.hidden) return;
-    cam.position.set(Math.sin(t * .08) * 1.6, 4.2 + Math.sin(t * .11) * .3, 12);
-    cam.lookAt(Math.sin(t * .05) * 2, 3.2, -40);
-    anim.forEach(f => f(t, d));
-    if (neige) { const a = neige.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - d * (1.5 + (i % 5) * .3); if (y < 0) y = 28; a.setXY(i, a.getX(i) + Math.sin(t + i) * d * .3, y); } a.needsUpdate = true; }
-    if (FETES) { feuT -= d; if (feuT <= 0) { feu(); feuT = rnd(.9, 2.4); }
-      for (let i = feux.length - 1; i >= 0; i--) { const f = feux[i]; f.t += d; const a = f.pts.geometry.attributes.position;
-        for (let k = 0; k < a.count; k++) { f.vel[k][1] -= 4 * d; a.setXYZ(k, a.getX(k) + f.vel[k][0] * d, a.getY(k) + f.vel[k][1] * d, a.getZ(k) + f.vel[k][2] * d); }
-        a.needsUpdate = true; f.pts.material.opacity = Math.max(0, 1 - f.t / 1.8); if (f.t > 1.8) { scene.remove(f.pts); f.pts.geometry.dispose(); feux.splice(i, 1); } } }
+    acc += (now - prec) / 1000; prec = now;
+    if (acc < 1 / 30) return; const d = Math.min(acc, .1); acc = 0;
+    if (document.hidden || !pret) return;
+    const t = (now - t0) / 1000;
+    lisse.x += (incl.x - lisse.x) * Math.min(1, d * 4); lisse.y += (incl.y - lisse.y) * Math.min(1, d * 4);
+    const ox = Math.sin(t * .23) * .018 + lisse.x * .035, oy = Math.sin(t * .17 + 1) * .008 - lisse.y * .02;
+    U.uOff.value.set(ox, oy); U.uZoom.value = .05 + Math.sin(t * .11) * .035; U.uT.value = t;
+    if (neige) { const a = neige.geometry.attributes.position;
+      NZ.forEach((f, i) => { f.y -= f.v * d * (0.6 + f.z); f.x += Math.sin(t * .8 + i) * d * .02; if (f.y < -1.15) { f.y = 1.15; f.x = rnd(-1.1, 1.1); }
+        const k = f.z - .5; a.setXYZ(i, f.x + ox * k * 6, f.y + oy * k * 6, 0); });
+      a.needsUpdate = true; }
     r.render(scene, cam);
   }
   requestAnimationFrame(boucle);
