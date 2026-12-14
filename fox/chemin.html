@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101c48">
+<title>Le chemin de Kitsune</title>
+<!-- 14/12/2026 — Sandbox : Fox en 3D, « Le chemin de Kitsune ».
+     Kitsune n'avance QUE grâce aux heures sup saisies dans M1/M2 (hsOfficiel) :
+     1 h sup = un pas sur le chemin, le château du contingent est au bout.
+     Il évolue comme un Pokémon quand son niveau Fox change de palier (mêmes 10 images que le Fox 2D,
+     réduites en webp dans images/chemin/). Le décor (monde modélisé d'après les décors de saison)
+     et Kitsune se touchent. Three.js r170 (MIT) en local. Lecture seule des données, sauf
+     FOX_CHEMIN_VU et FOX_CHEMIN_PALIER (dernière position et dernier palier vus). -->
+<script src="../js/hs-officiel.js"></script>
+<script src="../js/annee-active.js"></script>
+<script src="../ccn/conventions-collectives.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#101c48;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .top{position:fixed;left:0;right:0;top:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 0;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+  .pill{pointer-events:auto;background:rgba(8,14,40,.62);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:14px;padding:7px 11px;font-size:13px;font-weight:800;line-height:1.25}
+  .pill small{display:block;font-size:10.5px;font-weight:700;opacity:.75;letter-spacing:.04em}
+  .btn{pointer-events:auto;border:1px solid rgba(255,255,255,.2);background:rgba(8,14,40,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border-radius:12px;padding:8px 11px;font-size:13px;font-weight:800;cursor:pointer}
+  .grow{flex:1}
+  .bas{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 12px);pointer-events:none}
+  .barre{pointer-events:auto;background:rgba(8,14,40,.62);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:16px;padding:10px 12px}
+  .barre .l1{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;margin-bottom:6px}
+  .jauge{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:visible}
+  .jauge i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#ff8a3d,#ffd24a);width:0}
+  .jauge b{position:absolute;top:-3px;width:2px;height:16px;background:rgba(255,255,255,.45)}
+  .actions{display:flex;gap:8px;justify-content:center;margin-top:8px}
+  #bulle{position:fixed;z-index:7;max-width:260px;min-width:150px;transform:translate(-50%,-100%);background:#fff;color:#1d1d2b;border-radius:16px;padding:10px 12px;font-size:13.5px;line-height:1.4;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .2s}
+  #bulle:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+  #bulle.on{opacity:1}
+  #bulle b{color:#e8601c}
+  #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);z-index:6;background:rgba(255,138,61,.95);color:#fff;font-weight:900;font-size:14px;border-radius:999px;padding:9px 16px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+  #toast.on{opacity:1}
+  #evo{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,0) 0,rgba(6,8,24,.75) 70%)}
+  #evo .txt{margin-bottom:calc(env(safe-area-inset-bottom,0px) + 40px);background:rgba(255,255,255,.96);color:#1d1d2b;border-radius:14px;padding:14px 18px;font-weight:800;font-size:16px;max-width:88%;text-align:center;border:3px solid #2b3a78;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  #aide{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;background:rgba(8,14,40,.8);border-radius:16px;padding:14px 16px;font-size:13.5px;line-height:1.55;max-width:300px;text-align:left;display:none}
+  #nogl{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#101c48}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="top">
+  <button class="btn" id="bRetour">← Fox</button>
+  <div class="pill"><small>LE CHEMIN DE KITSUNE</small><span id="hAnnee">—</span></div>
+  <div class="grow"></div>
+  <div class="pill" style="text-align:right"><small id="hNiveau">NIVEAU 1</small><span id="hForme">Kitsune</span></div>
+</div>
+
+<div class="bas">
+  <div class="barre">
+    <div class="l1"><span id="bHeures">0 h sup</span><span id="bReste"></span></div>
+    <div class="jauge" id="jauge"><i id="jaugeFill"></i></div>
+    <div class="actions">
+      <button class="btn" id="bSuivre">🦊 Kitsune</button>
+      <button class="btn" id="bChateau">🏰 Château</button>
+      <button class="btn" id="bEvo" style="display:none">✨ Évolution</button>
+      <button class="btn" id="bAide">❔</button>
+    </div>
+  </div>
+</div>
+
+<div id="bulle"></div>
+<div id="toast"></div>
+<div id="evo"><div class="txt" id="evoTxt"></div></div>
+<div id="aide">
+  <b>Comment ça marche ?</b><br>
+  🦊 Kitsune avance <b>uniquement</b> avec les heures sup que tu saisis dans le compteur annuel (M1) ou les heures mensualisées (M2) : 1 h sup = un pas.<br>
+  🏰 Au bout du chemin : le <b>château du contingent</b>.<br>
+  ✨ Quand ton niveau Fox passe un palier (6, 11, 16…), Kitsune <b>évolue</b>.<br>
+  👆 Touche Kitsune et le décor : coffre, hibou, sapin, lanternes, cascade, bornes, château…<br>
+  ↔️ Glisse pour tourner autour, pince ou molette pour zoomer.
+  <div style="text-align:center;margin-top:8px"><button class="btn" onclick="document.getElementById('aide').style.display='none'">OK</button></div>
+</div>
+<div id="nogl"><div><div style="font-size:56px">🦊</div><h2>3D indisponible</h2><p>Ton navigateur n'affiche pas la 3D (WebGL).</p><button class="btn" onclick="location.href='index.html'">Retour à Fox</button></div></div>
+
+<script type="module">
+import * as THREE from '../js/vendor/three.module.min.js';
+
+/* ═════════════════════════ Données (lecture seule) ═════════════════════════ */
+const LS = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+const ANNEE = (() => { try { if (window.hsAnneeActive) return String(hsAnneeActive()); } catch(e){} return LS.get('ACTIVE_YEAR_SUFFIX') || String(new Date().getFullYear()); })();
+const OFF = (() => { try { return window.hsOfficiel ? hsOfficiel(ANNEE) : null; } catch(e){ return null; } })();
+const HEURES = OFF ? Math.max(0, +OFF.total || 0) : 0;
+const CONT = (() => { try { if (window.CCN_API) { const r = CCN_API.getGroupeForCCN(parseInt(LS.get('CCN_IDCC') || '0', 10)); if (r && r.contingent) return r.contingent; } } catch(e){} return 220; })();
+const NIVEAU = (() => { let l = parseInt(LS.get('rpg_level') || '1', 10) || 1; try { const g = JSON.parse(LS.get('FOX_GAME_STATE') || '{}'); if (g.level) l = g.level; } catch(e){} return Math.max(1, l); })();
+const palierDe = l => Math.min(10, Math.ceil(Math.min(l, 50) / 5));
+const PALIER = palierDe(NIVEAU);
+const FORMES = ['Kitsune Apprenti', 'Kitsune Érudit', 'Kitsune Flamboyant', 'Kitsune Guerrier des flammes', 'Kitsune Phénix',
+                'Kitsune Chevalier d\'argent', 'Kitsune Lames de givre', 'Kitsune Émeraude', 'Kitsune Gardien d\'or', 'Kitsune Légendaire'];
+const imgPalier = p => `../images/chemin/kitsune-${p}.webp`;
+function fmtH(v){ v = Math.round((+v || 0) * 60); const h = Math.floor(v / 60), m = v % 60; return h + ' h' + (m ? ' ' + String(m).padStart(2, '0') : ''); }
+
+/* ═════════════════════════ Saison ═════════════════════════ */
+const auj = new Date(), mois = auj.getMonth(), jour = auj.getDate();
+const FETES = (mois === 11 && jour >= 14) || (mois === 0 && jour <= 6);
+const SAISON = (mois <= 1 || mois === 11) ? 'hiver' : mois <= 4 ? 'printemps' : mois <= 7 ? 'ete' : 'automne';
+const P = {
+  hiver:     { ciel1:0x0f1d55, ciel2:0x7a6bd6, sol:0xeef4ff, solB:0xc9d7f2, pin:0x235c47, roche:0x8a9cc2, eau:0x6fc3ff, neige:true,  feuille:0x235c47 },
+  printemps: { ciel1:0x4f9ee8, ciel2:0xcfe9ff, sol:0x8ccf6e, solB:0x6fb35a, pin:0x2f8a4a, roche:0x9a948c, eau:0x5ab8ff, neige:false, feuille:0xff9ec8 },
+  ete:       { ciel1:0x3d8fe0, ciel2:0xffe2a8, sol:0x9fcf63, solB:0x86b955, pin:0x2e7d3a, roche:0xa39a8a, eau:0x46b4ff, neige:false, feuille:0x3fa34d },
+  automne:   { ciel1:0x2a2f63, ciel2:0xe58a5a, sol:0xb58a4f, solB:0x9b6f3d, pin:0x3b6b3f, roche:0x8a7f74, eau:0x5aa0d0, neige:false, feuille:0xd9661f },
+}[SAISON];
+
+/* ═════════════════════════ Rendu ═════════════════════════ */
+const canvas = document.getElementById('c');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch(e) { document.getElementById('nogl').style.display = 'flex'; throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(P.ciel2, 70, 190);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 62 : 50; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+camera.position.set(0, 48, 45);   // vue d'ensemble au départ, puis la caméra plonge vers Kitsune
+
+scene.add(new THREE.HemisphereLight(0xffffff, P.solB, 1.25));
+const sun = new THREE.DirectionalLight(0xfff2dd, 1.4); sun.position.set(20, 30, 10); scene.add(sun);
+
+const M = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o));
+const BASIC = (c, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const interactifs = [];   // objets qu'on peut toucher
+function touchable(obj, fn, ancre){ obj.userData.tap = fn; obj.userData.ancre = ancre || obj; interactifs.push(obj); return obj; }
+
+/* Ciel en dégradé + étoiles */
+{
+  const g = new THREE.SphereGeometry(400, 24, 12);
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { c1: { value: new THREE.Color(P.ciel1) }, c2: { value: new THREE.Color(P.ciel2) } },
+    vertexShader: 'varying float vy; void main(){ vy = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 c1; uniform vec3 c2; varying float vy; void main(){ float t = smoothstep(-0.05, 0.55, vy); gl_FragColor = vec4(mix(c2, c1, t), 1.0);\n#include <colorspace_fragment>\n}' });
+  scene.add(new THREE.Mesh(g, m));
+  if (SAISON === 'hiver' || SAISON === 'automne') {
+    const n = 500, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const t = Math.random() * Math.PI * 2, p = Math.random() * 1.2 + 0.15, r = 380; pos.set([Math.cos(t) * Math.cos(p) * r, Math.sin(p) * r, Math.sin(t) * Math.cos(p) * r], i * 3); }
+    const gs = new THREE.BufferGeometry(); gs.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    scene.add(new THREE.Points(gs, new THREE.PointsMaterial({ color: 0xffffff, size: 1.3, sizeAttenuation: true, fog: false, transparent: true, opacity: .8 })));
+  }
+}
+
+/* ═════════════════════════ Le chemin ═════════════════════════ */
+const PTS = [[0,0,8],[-3,0,-6],[3,0,-19],[-4,0,-32],[2,0,-45],[7,0,-57],[0,0,-69],[-6,0,-81],[0,0,-93],[4,0,-104],[0,0,-114],[0,0,-121]];
+const courbe = new THREE.CatmullRomCurve3(PTS.map(p => new THREE.Vector3(p[0], 0, p[2])), false, 'catmullrom', 0.4);
+const LONG = courbe.getLength();
+const ECH = []; for (let i = 0; i <= 300; i++) ECH.push(courbe.getPointAt(i / 300));
+function distChemin(x, z){ let d = 1e9; for (const p of ECH) { const dx = p.x - x, dz = p.z - z; const v = dx * dx + dz * dz; if (v < d) d = v; } return Math.sqrt(d); }
+/* relief : plat près du chemin, collines ailleurs, colline du château au fond */
+function solY(x, z){
+  const colline = z < -100 ? Math.min(4.2, (-100 - z) * 0.2) * Math.max(0, 1 - Math.abs(x) / 30) : 0;
+  const d = distChemin(x, z), loin = Math.min(1, Math.max(0, (d - 3) / 7));
+  const bosses = (Math.sin(x * 0.18) * Math.cos(z * 0.13) * 1.6 + Math.sin(x * 0.07 + z * 0.05) * 2.2 + 1.2) * loin;
+  return colline + Math.max(0, bosses);
+}
+const cheminY = t => { const p = courbe.getPointAt(t); return solY(p.x, p.z); };
+
+/* Sol */
+{
+  const g = new THREE.PlaneGeometry(240, 260, 90, 100); g.rotateX(-Math.PI / 2); g.translate(0, 0, -60);
+  const a = g.attributes.position, cols = new Float32Array(a.count * 3), c1 = new THREE.Color(P.sol), c2 = new THREE.Color(P.solB), c = new THREE.Color();
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i), z = a.getZ(i), y = solY(x, z); a.setY(i, y);
+    c.copy(c1).lerp(c2, Math.min(1, Math.max(0, (Math.sin(x * 0.3) * Math.cos(z * 0.25) + 1) * 0.25 + (y > 2 ? 0.2 : 0)))); cols.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3)); g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+}
+
+/* Pavés du chemin (comme sur le décor) */
+{
+  const n = Math.floor(LONG / 0.9), geo = new THREE.CylinderGeometry(1, 1, 0.12, 7);
+  const tons = [0xc89a6a, 0xb98a5c, 0xd4a876, 0xa97c52].map(c => M(c));
+  for (let i = 0; i < n; i++) {
+    const t = i / n, p = courbe.getPointAt(t), tg = courbe.getTangentAt(t), nx = -tg.z, nz = tg.x;
+    for (const s of [-1, 1]) {
+      const r = rnd(0.42, 0.55), m = new THREE.Mesh(geo, tons[(i * 3 + (s > 0 ? 1 : 0)) % 4]);
+      const off = s * 0.55 + rnd(-0.08, 0.08);
+      m.position.set(p.x + nx * off, solY(p.x, p.z) + 0.07, p.z + nz * off);
+      m.scale.set(r, 1, r * rnd(0.8, 1.05)); m.rotation.y = Math.random() * 3; scene.add(m);
+    }
+  }
+}
+
+/* Position sur le chemin pour un nombre d'heures (le château = le contingent) */
+const T0 = 0.03, T1 = 0.93;
+const tHeures = h => T0 + (T1 - T0) * Math.min(1, h / CONT) + (h > CONT ? Math.min(0.05, (h - CONT) / CONT * 0.2) : 0);
+const posChemin = t => { const p = courbe.getPointAt(Math.min(0.999, Math.max(0, t))); p.y = solY(p.x, p.z); return p; };
+
+/* Bornes tous les 10 h, panneaux tous les 50 h */
+function texteTex(txt, { w = 256, h = 128, fond = '#7a4a22', coul = '#ffe9b0', taille = 60, bord = '#4a2a10' } = {}){
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d');
+  x.fillStyle = fond; x.fillRect(0, 0, w, h); x.strokeStyle = bord; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10);
+  x.fillStyle = coul; x.font = `900 ${taille}px system-ui,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const lignes = String(txt).split('\n'); lignes.forEach((l, i) => x.fillText(l, w / 2, h / 2 + (i - (lignes.length - 1) / 2) * taille * 1.05 + 3));
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const bornes = [];
+for (let h = 10; h < CONT; h += 10) {
+  const t = tHeures(h), p = posChemin(t), tg = courbe.getTangentAt(t), s = (h / 10) % 2 ? 1 : -1;
+  const x = p.x - tg.z * 1.55 * s, z = p.z + tg.x * 1.55 * s, y = solY(x, z);
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const atteinte = HEURES >= h;
+  if (h % 50 === 0) {
+    const poteau = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.7, 0.16), M(0x6b3e1c)); poteau.position.y = 0.85; g.add(poteau);
+    const pan = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.08), [M(0x7a4a22), M(0x7a4a22), M(0x7a4a22), M(0x7a4a22), BASIC(0xffffff, { map: texteTex(h + ' h') }), M(0x7a4a22)]);
+    pan.position.y = 1.55; g.add(pan);
+    if (P.neige) { const n = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.1, 0.14), M(0xffffff)); n.position.y = 1.93; g.add(n); }
+    g.lookAt(p.x, y, p.z);
+  } else {
+    const pierre = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.55, 6), M(atteinte ? 0xb8a37a : 0x8a8f9c)); pierre.position.y = 0.27; g.add(pierre);
+    const cristal = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), BASIC(atteinte ? 0xffcf3a : 0x4a5370)); cristal.position.y = 0.68; g.add(cristal);
+    g.userData.cristal = cristal;
+  }
+  scene.add(g);
+  touchable(g, () => dire(`<b>Borne ${h} h</b><br>` + (atteinte ? 'Atteinte ✓ Kitsune est passé par là.' : `Encore <b>${fmtH(h - HEURES)}</b> d'heures sup pour l'atteindre.`), g, 2));
+  bornes.push({ g, h, atteinte });
+}
+
+/* ═════════════════════════ Décor modélisé (d'après le décor de saison) ═════════════════════════ */
+function pin(x, z, s = 1){
+  const g = new THREE.Group(), y = solY(x, z); g.position.set(x, y, z);
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1, 5), M(0x5a3418)); tr.position.y = 0.5; g.add(tr);
+  const h = rnd(2.4, 3.6);
+  for (let k = 0; k < 3; k++) {
+    const r = 1.35 - k * 0.33, c = new THREE.Mesh(new THREE.ConeGeometry(r, h * 0.5, 7), M(SAISON === 'automne' && Math.random() < .5 ? P.feuille : P.pin));
+    c.position.y = 1 + k * h * 0.27 + h * 0.2; g.add(c);
+    if (P.neige) { const n = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.2, 7), M(0xffffff)); n.position.y = c.position.y + h * 0.16; g.add(n); }
+  }
+  g.scale.setScalar(s); scene.add(g); return g;
+}
+/* forêt autour, jamais sur le chemin */
+for (let i = 0; i < 150; i++) {
+  const x = rnd(-70, 70), z = rnd(-150, 20);
+  if (distChemin(x, z) < 4.2 || (Math.abs(x) < 14 && z < -118)) continue;
+  pin(x, z, rnd(0.8, 1.6));
+}
+
+/* Le grand sapin (et ses cadeaux) */
+const sapin = new THREE.Group();
+{
+  const x = -7, z = -4, y = solY(x, z); sapin.position.set(x, y, z);
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.2, 6), M(0x5a3418)); tr.position.y = 0.6; sapin.add(tr);
+  for (let k = 0; k < 4; k++) {
+    const r = 2.4 - k * 0.5, c = new THREE.Mesh(new THREE.ConeGeometry(r, 2.3, 9), M(P.pin)); c.position.y = 1.6 + k * 1.15; sapin.add(c);
+    if (P.neige) { const n = new THREE.Mesh(new THREE.ConeGeometry(r * 0.5, 0.9, 9), M(0xffffff)); n.position.y = c.position.y + 0.75; sapin.add(n); }
+  }
+  sapin.userData.boules = [];
+  if (FETES || SAISON === 'hiver') {
+    const cols = [0xff3030, 0xffc830, 0xffffff, 0xd62a2a, 0xffd84a];
+    for (let k = 0; k < 26; k++) {
+      const hh = rnd(1.3, 5.4), r = Math.max(0.35, 2.3 - (hh - 1.1) * 0.45), a = rnd(0, Math.PI * 2);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.1, 0.18), 8, 6), M(cols[k % 5], { emissive: cols[k % 5], emissiveIntensity: 0.35 }));
+      b.position.set(Math.cos(a) * r, hh, Math.sin(a) * r); sapin.add(b); sapin.userData.boules.push(b);
+    }
+    for (let k = 0; k < 8; k++) { // nœuds rouges
+      const hh = rnd(1.5, 5), r = Math.max(0.4, 2.2 - (hh - 1.1) * 0.45), a = rnd(0, Math.PI * 2);
+      const nd = new THREE.Mesh(new THREE.TetrahedronGeometry(0.2), M(0xd01818)); nd.position.set(Math.cos(a) * r, hh, Math.sin(a) * r); sapin.add(nd);
+    }
+  }
+  const etoile = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), BASIC(0xffe066)); etoile.position.y = 6.5; etoile.scale.set(1, 1.3, 0.5); sapin.add(etoile); sapin.userData.etoile = etoile;
+  scene.add(sapin);
+  touchable(sapin, () => { sapin.userData.secoue = 1; bouffeeNeige(sapin.position.clone().add(new THREE.Vector3(0, 4, 0)));
+    dire(FETES ? (mois === 0 || jour >= 26 ? `<b>Bonne année ${mois === 0 ? auj.getFullYear() : auj.getFullYear() + 1} !</b> 🎆<br>Kitsune te souhaite une année avec des heures bien payées.` : '<b>Joyeuses fêtes !</b> 🎄<br>Pense à tes jours de repos : les fêtes ne se rattrapent pas.')
+                 : 'Un beau sapin… et un rappel : <b>11 h de repos</b> minimum entre deux journées.', sapin, 7); }, sapin);
+  if (FETES) for (let k = 0; k < 6; k++) cadeau(x + Math.cos(k) * 2.6, z + Math.sin(k) * 2.6, k);
+}
+function cadeau(x, z, k){
+  const g = new THREE.Group(), y = solY(x, z), cols = [0xd62a2a, 0x2f9a5a, 0xffc830, 0x3a6ad6];
+  const s = rnd(0.5, 0.85);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.8, s), M(cols[k % 4])); b.position.y = s * 0.4; g.add(b);
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.82, s * 0.18), M(k % 2 ? 0xffd84a : 0xffffff)); r1.position.y = s * 0.4; g.add(r1);
+  const r2 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.18, s * 0.82, s * 1.02), M(k % 2 ? 0xffd84a : 0xffffff)); r2.position.y = s * 0.4; g.add(r2);
+  g.position.set(x, y, z); g.rotation.y = rnd(0, 3); scene.add(g);
+  touchable(g, () => { g.userData.saut = 1; dire(['Un cadeau ! Mais le vrai cadeau, c\'est d\'être <b>payé</b> pour chaque heure sup.', 'Psst… les heures sup sont <b>défiscalisées</b> jusqu\'à 7 500 € par an.', 'Le cadeau de Kitsune : un <b>récapitulatif</b> de ton année dans M2.'][k % 3], g, 1.5); }, g);
+}
+
+/* Le coffre au trésor et les hiboux */
+const coffre = new THREE.Group(), couvercle = new THREE.Group();
+{
+  const x = 6, z = -11, y = solY(x, z); coffre.position.set(x, y, z); coffre.rotation.y = -0.6;
+  const bois = M(0x8a4f1e), or = M(0xe0b030, { emissive: 0x6a4a00, emissiveIntensity: 0.4 });
+  const caisse = new THREE.Mesh(new THREE.BoxGeometry(2, 1.1, 1.3), bois); caisse.position.y = 0.55; coffre.add(caisse);
+  for (const xx of [-0.85, 0.85]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.14, 1.34), or); c.position.set(xx, 0.55, 0); coffre.add(c); }
+  couvercle.position.set(0, 1.1, 0.65);
+  const cv = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 2, 10, 1, false, 0, Math.PI), bois); cv.rotation.z = Math.PI / 2; cv.rotation.y = Math.PI / 2; cv.position.z = -0.65; cv.rotation.set(0, 0, Math.PI / 2); cv.scale.set(1, 1, 0.98);
+  cv.rotation.x = Math.PI; couvercle.add(cv); couvercle.rotation.x = -0.9; coffre.add(couvercle);
+  const nPieces = Math.min(60, 8 + Math.round(HEURES / 3));
+  coffre.userData.pieces = [];
+  for (let k = 0; k < nPieces; k++) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 10), or);
+    p.position.set(rnd(-0.8, 0.8), 1.05 + Math.random() * Math.min(0.35, HEURES / 400), rnd(-0.45, 0.45)); p.rotation.set(rnd(-0.5, 0.5), 0, rnd(-0.5, 0.5)); coffre.add(p);
+  }
+  const lueur = new THREE.PointLight(0xffc040, 2.2, 6); lueur.position.set(0, 1.6, 0); coffre.add(lueur); coffre.userData.lueur = lueur;
+  /* hibou (avec bonnet pendant les fêtes) */
+  const hibou = new THREE.Group(); hibou.position.set(-0.4, 1.25, 0.1);
+  const plume = M(0x9a7350), clair = M(0xe8d6b8);
+  const corps = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), plume); corps.scale.set(1, 1.15, 0.95); corps.position.y = 0.42; hibou.add(corps);
+  const ventre = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), clair); ventre.position.set(0, 0.35, 0.2); hibou.add(ventre);
+  const tete = new THREE.Mesh(new THREE.SphereGeometry(0.33, 10, 8), plume); tete.position.y = 0.92; hibou.add(tete);
+  for (const s of [-1, 1]) {
+    const o = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), BASIC(0xfff3d0)); o.position.set(0.13 * s, 0.95, 0.27); hibou.add(o);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), BASIC(0x1a120a)); pu.position.set(0.13 * s, 0.95, 0.38); hibou.add(pu);
+    const oreille = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), plume); oreille.position.set(0.22 * s, 1.2, 0); hibou.add(oreille);
+  }
+  const bec = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 4), M(0xe0a020)); bec.rotation.x = Math.PI / 2; bec.position.set(0, 0.86, 0.36); hibou.add(bec);
+  if (FETES) {
+    const bon = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 8), M(0xd62a2a)); bon.position.set(0.04, 1.35, -0.02); bon.rotation.z = -0.3; hibou.add(bon);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), M(0xffffff)); pom.position.set(0.16, 1.58, -0.02); hibou.add(pom);
+  }
+  coffre.add(hibou); coffre.userData.hibou = hibou;
+  scene.add(coffre);
+  touchable(coffre, () => { coffre.userData.ouvre = 1; jaillirPieces(coffre.localToWorld(new THREE.Vector3(0, 1.3, 0)));
+    dire(`<b>Le trésor de ${ANNEE}</b><br>${HEURES ? fmtH(HEURES) + ' d\'heures sup ramassées. ' : 'Encore vide… '}Chaque heure sup se paie majorée : <b>25 %</b> puis <b>50 %</b> par défaut, ou le taux de ta convention.`, coffre, 2.6); }, coffre);
+  touchable(hibou, () => { hibou.userData.hop = 1; dire('<b>Hou hou !</b> Le sage hibou te rappelle : <b>48 h</b> maximum sur une semaine, <b>10 h</b> par jour en principe.', hibou, 1.8); }, hibou);
+}
+
+/* Lanternes le long du chemin */
+const lanternes = [];
+for (let k = 0; k < 9; k++) {
+  const t = 0.06 + k * 0.1, p = posChemin(t), tg = courbe.getTangentAt(t), s = k % 2 ? 1 : -1;
+  const x = p.x - tg.z * 2.4 * s, z = p.z + tg.x * 2.4 * s, y = solY(x, z);
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.2, 6), M(0x2b2b33)); poteau.position.y = 1.1; g.add(poteau);
+  const cage = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.42), M(0x2b2b33)); cage.position.y = 2.45; g.add(cage);
+  const verre = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.45, 0.44), BASIC(0xffcf6a)); verre.position.y = 2.45; g.add(verre);
+  const toit = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.3, 4), M(0x2b2b33)); toit.position.y = 2.88; toit.rotation.y = Math.PI / 4; g.add(toit);
+  if (P.neige) { const n = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.12, 4), M(0xffffff)); n.position.y = 3.02; n.rotation.y = Math.PI / 4; g.add(n); }
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffc860, transparent: true, depthWrite: false, opacity: 0.8 })); halo.scale.set(2.2, 2.2, 1); halo.position.y = 2.45; g.add(halo);
+  g.userData = { allume: true, verre, halo };
+  scene.add(g); lanternes.push(g);
+  touchable(g, () => { g.userData.allume = !g.userData.allume; g.userData.verre.material.color.set(g.userData.allume ? 0xffcf6a : 0x3a3a44); g.userData.halo.visible = g.userData.allume;
+    dire(g.userData.allume ? 'Lanterne allumée 🔆' : 'Lanterne éteinte. Comme toi après ta journée : <b>déconnexion</b> !', g, 3.2); }, g);
+}
+function haloTex(){
+  if (haloTex.t) return haloTex.t;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); haloTex.t = new THREE.CanvasTexture(cv); return haloTex.t;
+}
+
+/* Panneau « Bonne année ! » / de saison */
+{
+  const x = 4.6, z = -25, y = solY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
+  const poteau = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 6), M(0x6b3e1c)); poteau.position.y = 1.3; g.add(poteau);
+  const txt = FETES ? (mois === 0 || jour >= 26 ? 'Bonne\nAnnée !' : 'Joyeuses\nfêtes !') : { hiver: 'Bel\nhiver !', printemps: 'Beau\nprintemps !', ete: 'Bel\nété !', automne: 'Bel\nautomne !' }[SAISON];
+  const pan = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 0.12), [M(0x6b3e1c), M(0x6b3e1c), M(0x6b3e1c), M(0x6b3e1c), BASIC(0xffffff, { map: texteTex(txt, { w: 320, h: 176, fond: '#6b3e1c', coul: '#ffd97a', taille: 58 }) }), M(0x6b3e1c)]);
+  pan.position.y = 2.4; pan.rotation.z = -0.06; g.add(pan);
+  if (P.neige) { const n = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.16, 0.2), M(0xffffff)); n.position.y = 3.05; g.add(n); }
+  if (FETES) { const noeud = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.08, 6, 12), M(0xd62a2a)); noeud.position.set(-0.9, 3.0, 0.1); g.add(noeud); }
+  g.lookAt(posChemin(0.2).x, y, posChemin(0.2).z); scene.add(g);
+  touchable(g, () => dire(FETES ? 'La fin de l\'exercice approche : pense à vérifier tes <b>heures restées dues</b> avant de passer à la nouvelle année.' : 'Bienvenue sur le chemin de Kitsune !', g, 3.4), g);
+}
+
+/* Falaise, cascade et bassin */
+const cascade = {};
+{
+  const cx = -16, cz = -52;
+  for (let k = 0; k < 14; k++) {
+    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(1.8, 3), 0), M(P.roche));
+    r.position.set(cx + rnd(-9, 9), rnd(1, 4.5), cz - rnd(2, 5)); r.scale.set(1.3, rnd(1.1, 1.8), 1); scene.add(r);
+    if (P.neige) { const n = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 0), M(0xffffff)); n.position.copy(r.position).add(new THREE.Vector3(0, r.scale.y * 2.1, 0)); n.scale.set(1.5, 0.35, 1.2); scene.add(n); }
+  }
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const x = cv.getContext('2d');
+  for (let i = 0; i < 64; i++) { x.fillStyle = `rgba(${200 + Math.random() * 55},${230 + Math.random() * 25},255,${0.5 + Math.random() * 0.5})`; x.fillRect(i, 0, 1, 256); }
+  for (let i = 0; i < 120; i++) { x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 2, 6 + Math.random() * 16); }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.repeat.set(2, 1);
+  const chute = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 7.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92 }));
+  chute.position.set(cx, 3.6, cz - 1.6); scene.add(chute);
+  const bassin = new THREE.Mesh(new THREE.CircleGeometry(5, 20), new THREE.MeshLambertMaterial({ color: P.eau, transparent: true, opacity: 0.85 }));
+  bassin.rotation.x = -Math.PI / 2; bassin.position.set(cx, solY(cx, cz + 3) + 0.08, cz + 3); scene.add(bassin);
+  /* rivière qui s'éloigne du chemin */
+  const riv = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 34), new THREE.MeshLambertMaterial({ color: P.eau, transparent: true, opacity: 0.8 }));
+  riv.rotation.x = -Math.PI / 2; riv.rotation.z = 0.9; riv.position.set(cx - 13, 0.1, cz + 12); scene.add(riv);
+  const ecume = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false })); ecume.scale.set(6, 2.2, 1); ecume.position.set(cx, 0.6, cz + 0.4); scene.add(ecume);
+  Object.assign(cascade, { tex, chute });
+  touchable(chute, () => { cascade.fort = 1.5; dire('<b>La cascade des majorations</b><br>Les 8 premières heures sup de la semaine : <b>+25 %</b>. Au-delà : <b>+50 %</b> (sauf accord qui prévoit au moins 10 %).', chute, 4.2); }, chute);
+  touchable(bassin, () => { cascade.fort = 1; dire('Un petit bassin glacé… Kitsune préfère les heures <b>bien comptées</b>.', bassin, 1); }, bassin);
+}
+
+/* Le château du contingent */
+const chateau = new THREE.Group();
+{
+  const p = courbe.getPointAt(1), x = p.x, z = p.z - 9, y = solY(x, z);
+  chateau.position.set(x, y, z);
+  const pierre = M(0xe9dcc4), toitM = M(0x2f4fa8), fen = BASIC(0xffd36b), rouge = M(0xd62a2a);
+  const mur = new THREE.Mesh(new THREE.BoxGeometry(12, 3.4, 3), pierre); mur.position.y = 1.7; chateau.add(mur);
+  for (let k = -5; k <= 5; k += 1.25) { const cr = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 3.05), pierre); cr.position.set(k, 3.6, 0); chateau.add(cr); }
+  const porte = new THREE.Mesh(new THREE.BoxGeometry(2, 2.4, 0.2), M(0x5a3418)); porte.position.set(0, 1.2, 1.55); chateau.add(porte);
+  const tour = (tx, tz, r, h) => {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h, 10), pierre); t.position.set(tx, h / 2, tz); chateau.add(t);
+    const toit = new THREE.Mesh(new THREE.ConeGeometry(r * 1.35, h * 0.55, 10), toitM); toit.position.set(tx, h + h * 0.27, tz); chateau.add(toit);
+    if (P.neige) { const n = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, h * 0.2, 10), M(0xffffff)); n.position.set(tx, h + h * 0.47, tz); chateau.add(n); }
+    const mat = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 4), M(0x333333)); mat.position.set(tx, h + h * 0.55 + 0.5, tz); chateau.add(mat);
+    const dr = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.45), new THREE.MeshLambertMaterial({ color: 0xd62a2a, side: THREE.DoubleSide })); dr.position.set(tx + 0.42, h + h * 0.55 + 0.85, tz); chateau.add(dr); chateau.userData.drapeaux = (chateau.userData.drapeaux || []).concat(dr);
+    for (let w = 0; w < 3; w++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.1), fen); const a = w * 0.7 - 0.7; f.position.set(tx + Math.sin(a) * r, h * (0.45 + w * 0.15), tz + Math.cos(a) * r); f.lookAt(tx + Math.sin(a) * r * 3, f.position.y, tz + Math.cos(a) * r * 3); chateau.add(f); }
+  };
+  tour(-6, 0, 1.3, 7); tour(6, 0, 1.3, 7); tour(-3.2, -2.5, 1.1, 9); tour(3.2, -2.5, 1.1, 9); tour(0, -3.5, 1.9, 12);
+  if (FETES) { const cour = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.22, 8, 16), M(0x2f7a3a)); cour.position.set(0, 3.3, 1.6); chateau.add(cour);
+    const nd = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.08, 6, 10), rouge); nd.position.set(0, 2.5, 1.72); chateau.add(nd); }
+  const lueur = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffe08a, transparent: true, opacity: 0.35, depthWrite: false })); lueur.scale.set(22, 16, 1); lueur.position.set(0, 6, -1); chateau.add(lueur);
+  scene.add(chateau);
+  touchable(chateau, () => dire(`<b>Château du Contingent · ${CONT} h</b><br>` + (HEURES >= CONT ? `Atteint ! Au-delà du contingent, chaque heure sup donne aussi droit à une <b>contrepartie obligatoire en repos</b>.` : `Encore <b>${fmtH(CONT - HEURES)}</b> d'heures sup pour l'atteindre (${Math.round(HEURES / CONT * 100)} % du chemin).`), chateau, 13), chateau);
+}
+
+/* Fleurs et sucres d'orge (avant-plan, comme le décor) */
+for (let k = 0; k < 14; k++) {
+  const x = rnd(-9, 9), z = rnd(-2, 10); if (distChemin(x, z) < 2.2) continue;
+  const y = solY(x, z), g = new THREE.Group(); g.position.set(x, y, z);
+  if (FETES && k % 2) {
+    const tige = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), M(0xffffff)); tige.position.y = 0.5; g.add(tige);
+    for (let r = 0; r < 4; r++) { const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.12, 6), M(0xd62a2a)); ray.position.y = 0.15 + r * 0.22; g.add(ray); }
+    const crosse = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.06, 6, 10, Math.PI), M(0xd62a2a)); crosse.position.set(0.15, 1.0, 0); g.add(crosse);
+  } else {
+    const col = FETES || SAISON === 'hiver' ? 0xd61a2a : P.feuille;
+    for (let r = 0; r < 6; r++) { const pe = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.45, 4), M(col)); pe.rotation.z = Math.PI / 2; pe.rotation.y = r * Math.PI / 3; pe.position.y = 0.3; pe.translateX(0.2); g.add(pe); }
+    const coeur = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), M(0xffd84a)); coeur.position.y = 0.32; g.add(coeur);
+  }
+  scene.add(g);
+}
+
+/* Neige qui tombe */
+let neige = null;
+if (P.neige) {
+  const n = 1400, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) pos.set([rnd(-40, 40), rnd(0, 30), rnd(-140, 15)], i * 3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  neige = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex(), color: 0xffffff, size: 0.28, transparent: true, depthWrite: false, opacity: 0.95 }));
+  scene.add(neige);
+}
+/* Feux d'artifice au-dessus du château (fêtes) */
+const feux = [];
+function feu(){
+  const n = 80, pos = new Float32Array(n * 3), vel = [], c = chateau.position;
+  const cx = c.x + rnd(-25, 25), cy = c.y + rnd(22, 34), cz = c.z - rnd(5, 20);
+  for (let i = 0; i < n; i++) { pos.set([cx, cy, cz], i * 3); const t = rnd(0, 6.28), p = Math.acos(rnd(-1, 1)), v = rnd(6, 9); vel.push([Math.sin(p) * Math.cos(t) * v, Math.cos(p) * v, Math.sin(p) * Math.sin(t) * v]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const cols = [0xffd84a, 0xff5ad1, 0x5ad1ff, 0xff7a2a, 0x9dff5a, 0xffffff];
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: haloTex(), color: cols[Math.floor(Math.random() * cols.length)], size: 1.1, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  scene.add(pts); feux.push({ pts, vel, t: 0 });
+}
+
+/* Effets : bouffée de neige, pièces qui jaillissent */
+const particules = [];
+function bouffeeNeige(c){ for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 5, 4), BASIC(0xffffff)); m.position.copy(c).add(new THREE.Vector3(rnd(-2, 2), rnd(-1.5, 1.5), rnd(-2, 2))); scene.add(m); particules.push({ m, v: new THREE.Vector3(rnd(-1, 1), rnd(-2, 0.5), rnd(-1, 1)), t: 0, vie: 1.4 }); } }
+function jaillirPieces(c){ const or = M(0xffcc30, { emissive: 0x6a4a00 }); for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 10), or); m.position.copy(c); scene.add(m); particules.push({ m, v: new THREE.Vector3(rnd(-2.5, 2.5), rnd(5, 8), rnd(-2.5, 2.5)), t: 0, vie: 1.6, grav: 14, tourne: true }); } }
+function etincelles(c, n = 60, col = 0xffffff){ const mat = new THREE.SpriteMaterial({ map: haloTex(), color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (let i = 0; i < n; i++) { const s = new THREE.Sprite(mat); s.scale.setScalar(rnd(0.2, 0.5)); s.position.copy(c); scene.add(s); const a = rnd(0, 6.28), b = rnd(-1, 1); particules.push({ m: s, v: new THREE.Vector3(Math.cos(a) * 5, b * 5 + 2, Math.sin(a) * 5), t: 0, vie: 1.2, grav: 2 }); } }
+
+/* ═════════════════════════ Kitsune (les mêmes images que le Fox 2D) ═════════════════════════ */
+const loader = new THREE.TextureLoader();
+const textures = {};
+function chargerTex(p){ if (!textures[p]) { textures[p] = new Promise(res => loader.load(imgPalier(p), t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null))); } return textures[p]; }
+const kitMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: true, side: THREE.DoubleSide,
+  uniforms: { map: { value: null }, uFlash: { value: 0 }, uOp: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform sampler2D map; uniform float uFlash; uniform float uOp; varying vec2 vUv; void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.08) discard; vec3 col = mix(c.rgb, vec3(1.0), uFlash); gl_FragColor = vec4(col, c.a * uOp);\n#include <colorspace_fragment>\n}'
+});
+const kit = new THREE.Group(); scene.add(kit);
+const kitPlan = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), kitMat); kit.add(kitPlan);
+const ombreK = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
+ombreK.rotation.x = -Math.PI / 2; scene.add(ombreK);
+const auraK = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffb060, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); auraK.scale.set(5, 5, 1); kit.add(auraK);
+const HK = 2.4; // hauteur de Kitsune
+function appliquerTex(t){ if (!t) return; kitMat.uniforms.map.value = t; const r = t.image.width / t.image.height; kitPlan.scale.set(HK * r, HK, 1); kitPlan.position.y = HK / 2; }
+touchable(kitPlan, () => { kit.userData.saut = 1; parler(); }, kit);
+
+let tKit = T0, hAffiche = 0, marche = null;   // marche = { de, a, t, duree }
+function placerKitsune(t){ const p = posChemin(t); kit.position.copy(p); ombreK.position.set(p.x, p.y + 0.05, p.z); }
+
+/* Ce que dit Kitsune quand on le touche */
+let iParole = 0;
+function parler(){
+  const reste = CONT - HEURES, prochain = PALIER < 10 ? PALIER * 5 + 1 : null;
+  const msgs = [
+    HEURES ? `J'ai parcouru <b>${fmtH(HEURES)}</b> d'heures sup en ${ANNEE}. ` + (reste > 0 ? `Encore <b>${fmtH(reste)}</b> jusqu'au château !` : 'On a atteint le château du contingent !') : 'Je n\'avance qu\'avec tes heures sup : saisis-les dans <b>M1</b> ou <b>M2</b> et je me mets en route !',
+    `Je suis <b>${FORMES[PALIER - 1]}</b>, niveau ${NIVEAU}. ` + (prochain ? `Prochaine évolution au <b>niveau ${prochain}</b>.` : 'Ma forme ultime !'),
+    HEURES / CONT > 0.9 ? 'Attention, le château est tout près : au-delà du contingent, il faut l\'avis du CSE et un <b>repos en plus</b> du paiement.' : 'Chaque pas compte : garde tes plannings, ils prouvent tes heures en cas de désaccord.',
+    'Touche le coffre, le hibou, le sapin, les lanternes… tout le chemin est vivant !'
+  ];
+  dire(msgs[iParole++ % msgs.length], kit, HK + 0.3);
+}
+
+/* ═════════════════════════ Bulles d'info ═════════════════════════ */
+const bulle = document.getElementById('bulle');
+let bulleCible = null, bulleH = 0, bulleT = 0;
+function dire(html, obj, h = 2){ bulle.innerHTML = html; bulleCible = obj; bulleH = h; bulleT = 6; bulle.classList.add('on'); }
+function majBulle(dt){
+  if (!bulleCible) return;
+  bulleT -= dt; if (bulleT <= 0) { bulle.classList.remove('on'); bulleCible = null; return; }
+  const v = new THREE.Vector3(); bulleCible.getWorldPosition(v); v.y += bulleH; v.project(camera);
+  if (v.z > 1) { bulle.style.opacity = 0; return; }
+  bulle.style.opacity = '';
+  const x = Math.min(innerWidth - 140, Math.max(140, (v.x + 1) / 2 * innerWidth)), y = Math.max(110, (1 - v.y) / 2 * innerHeight - 10);
+  bulle.style.left = x + 'px'; bulle.style.top = y + 'px';
+}
+const toastEl = document.getElementById('toast');
+function toast(t, d = 3000){ toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => toastEl.classList.remove('on'), d); }
+
+/* ═════════════════════════ Caméra et commandes ═════════════════════════ */
+let yaw = 0, dist = 12, cible = new THREE.Vector3(), cibleVoulue = new THREE.Vector3(), mode = 'kitsune';
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let pointeurs = new Map(), glisse = 0, pinch0 = 0, dist0 = 0, downPos = null, downT = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY }); glisse = 0; downPos = { x: e.clientX, y: e.clientY }; downT = performance.now();
+  if (pointeurs.size === 2) { const [a, b] = [...pointeurs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = dist; } });
+canvas.addEventListener('pointermove', e => {
+  const p = pointeurs.get(e.pointerId); if (!p) return;
+  if (pointeurs.size === 2) { p.x = e.clientX; p.y = e.clientY; const [a, b] = [...pointeurs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) dist = Math.min(22, Math.max(5, dist0 * pinch0 / d)); return; }
+  const dx = e.clientX - p.x; p.x = e.clientX; p.y = e.clientY; glisse += Math.abs(dx); yaw -= dx * 0.006;
+});
+const fin = e => {
+  const tap = pointeurs.size === 1 && glisse < 8 && performance.now() - downT < 400 && downPos;
+  pointeurs.delete(e.pointerId); if (pointeurs.size < 2) pinch0 = 0;
+  if (!tap) return;
+  ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = -(e.clientY / innerHeight) * 2 + 1; ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(interactifs, true);
+  for (const h of hits) { let o = h.object; while (o && !o.userData.tap) o = o.parent; if (o) { o.userData.tap(); break; } }
+};
+canvas.addEventListener('pointerup', fin); canvas.addEventListener('pointercancel', e => { pointeurs.delete(e.pointerId); });
+canvas.addEventListener('wheel', e => { dist = Math.min(22, Math.max(5, dist * (1 + e.deltaY * 0.001))); }, { passive: true });
+document.getElementById('bSuivre').onclick = () => { mode = 'kitsune'; yaw = 0; dist = 12; parler(); };
+document.getElementById('bChateau').onclick = () => { mode = 'chateau'; yaw = 0; dist = 44; };
+document.getElementById('bRetour').onclick = () => { location.href = 'index.html'; };
+document.getElementById('bAide').onclick = () => { const a = document.getElementById('aide'); a.style.display = a.style.display === 'block' ? 'none' : 'block'; };
+
+/* ═════════════════════════ Évolution (comme un Pokémon) ═════════════════════════ */
+const evoEl = document.getElementById('evo'), evoTxt = document.getElementById('evoTxt');
+let evo = null;  // { de, a, t, texDe, texA }
+async function lancerEvolution(de, a){
+  const [tDe, tA] = await Promise.all([chargerTex(de), chargerTex(a)]);
+  if (!tDe || !tA) { appliquerTex(tA || tDe); return; }
+  mode = 'kitsune'; yaw = 0; dist = 8;
+  appliquerTex(tDe); evoEl.style.display = 'flex'; evoTxt.innerHTML = 'Quoi ? <b>Kitsune</b> évolue !';
+  evo = { de, a, t: 0, tDe, tA, phase: 0 };
+}
+function majEvolution(dt){
+  if (!evo) return;
+  evo.t += dt; const t = evo.t;
+  if (t < 1.2) { kitMat.uniforms.uFlash.value = Math.min(1, t / 1.2); auraK.material.opacity = t / 1.2 * 0.8; }
+  else if (t < 5.2) {                                    // alternance de plus en plus rapide entre les deux formes
+    kitMat.uniforms.uFlash.value = 1;
+    const f = 1.2 + Math.pow((t - 1.2) / 4, 2) * 14, montre = Math.sin((t - 1.2) * f * Math.PI) > 0;
+    appliquerTex(montre ? evo.tA : evo.tDe);
+  } else if (!evo.fini) {
+    evo.fini = true; appliquerTex(evo.tA); etincelles(kit.position.clone().add(new THREE.Vector3(0, HK / 2, 0)), 90, 0xffe08a);
+    evoTxt.innerHTML = `Félicitations ! Kitsune est devenu<br><b style="color:#e8601c">${FORMES[evo.a - 1]}</b> !`;
+  } else if (t < 6.6) { kitMat.uniforms.uFlash.value = Math.max(0, 1 - (t - 5.2) / 1.0); auraK.material.opacity = Math.max(0, 0.8 - (t - 5.2) / 1.4); }
+  else if (t > 9) { evoEl.style.display = 'none'; kitMat.uniforms.uFlash.value = 0; auraK.material.opacity = 0; evo = null; dist = 12; }
+}
+document.getElementById('bEvo').onclick = () => { if (!evo && PALIER > 1) lancerEvolution(PALIER - 1, PALIER); };
+
+/* ═════════════════════════ Interface ═════════════════════════ */
+document.getElementById('hAnnee').textContent = 'Exercice ' + ANNEE;
+document.getElementById('hNiveau').textContent = 'NIVEAU ' + NIVEAU;
+document.getElementById('hForme').textContent = FORMES[PALIER - 1];
+document.getElementById('bReste').textContent = HEURES >= CONT ? 'Château atteint 🏰' : 'Château : ' + fmtH(CONT - HEURES);
+if (PALIER > 1) document.getElementById('bEvo').style.display = '';
+{ const j = document.getElementById('jauge'); for (let h = 50; h < CONT; h += 50) { const b = document.createElement('b'); b.style.left = (h / CONT * 100) + '%'; j.appendChild(b); } }
+function majJauge(h){ document.getElementById('jaugeFill').style.width = Math.min(100, h / CONT * 100) + '%'; document.getElementById('bHeures').textContent = fmtH(h) + ' d\'heures sup · ' + CONT + ' h de contingent'; }
+
+/* ═════════════════════════ Démarrage : Kitsune marche depuis sa dernière position ═════════════════════════ */
+(async function demarrer(){
+  let vu = null; try { vu = JSON.parse(LS.get('FOX_CHEMIN_VU') || 'null'); } catch(e){}
+  const deH = (vu && String(vu.annee) === ANNEE) ? Math.min(+vu.h || 0, HEURES) : 0;
+  const palierVu = parseInt(LS.get('FOX_CHEMIN_PALIER') || '0', 10) || 0;
+  const evolue = palierVu > 0 && PALIER > palierVu;
+  appliquerTex(await chargerTex(evolue ? palierVu : PALIER));
+  hAffiche = deH; tKit = tHeures(deH); placerKitsune(tKit); majJauge(deH);
+  cible.copy(kit.position); cibleVoulue.copy(kit.position);
+  if (vu && String(vu.annee) !== ANNEE) toast('🗺️ Nouveau chemin : exercice ' + ANNEE);
+  const gain = HEURES - deH;
+  setTimeout(() => {
+    if (gain > 0.01) { toast((vu ? '+' + fmtH(gain) + ' depuis ta dernière visite' : fmtH(HEURES) + ' d\'heures sup') + ' : Kitsune avance ! 🦊'); marche = { de: deH, a: HEURES, t: 0, duree: Math.min(5, 1.2 + gain * 0.08) }; }
+    else if (!HEURES) dire('Je n\'avance qu\'avec tes <b>heures sup</b>. Saisis-les dans M1 ou M2 et reviens me voir !', kit, HK + 0.3);
+    else dire(`Pas de nouvelle heure sup depuis ta dernière visite. On reste à <b>${fmtH(HEURES)}</b>.`, kit, HK + 0.3);
+  }, 700);
+  LS.set('FOX_CHEMIN_VU', JSON.stringify({ annee: ANNEE, h: HEURES }));
+  if (evolue) { kit.userData.evoEnAttente = [palierVu, PALIER]; }
+  LS.set('FOX_CHEMIN_PALIER', String(PALIER));
+  if (!LS.get('FOX_CHEMIN_AIDE')) { setTimeout(() => document.getElementById('aide').style.display = 'block', 400); LS.set('FOX_CHEMIN_AIDE', '1'); }
+})();
+
+/* ═════════════════════════ Boucle ═════════════════════════ */
+let last = performance.now(), temps = 0, feuT = 1;
+function boucle(now){
+  requestAnimationFrame(boucle);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; temps += dt;
+
+  // marche de Kitsune
+  let enMarche = false;
+  if (marche) {
+    marche.t += dt; const k = Math.min(1, marche.t / marche.duree), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    hAffiche = marche.de + (marche.a - marche.de) * e; tKit = tHeures(hAffiche); placerKitsune(tKit); majJauge(hAffiche); enMarche = true;
+    for (const b of bornes) if (!b.vu && b.atteinte && hAffiche >= b.h) { b.vu = true; if (b.g.userData.cristal) etincelles(b.g.position.clone().add(new THREE.Vector3(0, 0.7, 0)), 14, 0xffd84a); }
+    if (k >= 1) { marche = null; if (kit.userData.evoEnAttente) { const [d, a] = kit.userData.evoEnAttente; kit.userData.evoEnAttente = null; setTimeout(() => lancerEvolution(d, a), 600); } else parler(); }
+  } else if (kit.userData.evoEnAttente && hAffiche >= HEURES - 0.01 && temps > 1.5) { const [d, a] = kit.userData.evoEnAttente; kit.userData.evoEnAttente = null; lancerEvolution(d, a); }
+  for (const b of bornes) if (b.atteinte && b.g.userData.cristal && (b.vu || !marche)) b.g.userData.cristal.rotation.y += dt * 1.5;
+
+  // Kitsune : face à la caméra, rebond de marche, saut quand on le touche
+  const versCam = Math.atan2(camera.position.x - kit.position.x, camera.position.z - kit.position.z);
+  kitPlan.rotation.y = versCam;
+  let bond = enMarche ? Math.abs(Math.sin(temps * 9)) * 0.28 : Math.sin(temps * 2) * 0.04 + 0.04;
+  if (kit.userData.saut) { kit.userData.saut = Math.max(0, kit.userData.saut - dt * 1.8); bond += Math.sin((1 - kit.userData.saut) * Math.PI) * 1.1; }
+  kitPlan.position.y = HK / 2 + bond;
+  kitPlan.scale.y = HK * (enMarche ? 1 + Math.sin(temps * 18) * 0.03 : 1 + Math.sin(temps * 2) * 0.015);
+  ombreK.scale.setScalar(1 - bond * 0.25);
+  majEvolution(dt);
+
+  // décor vivant
+  if (cascade.tex) { cascade.tex.offset.y += dt * (1.4 + (cascade.fort || 0)); cascade.fort = Math.max(0, (cascade.fort || 0) - dt); }
+  if (sapin.userData.secoue) { sapin.userData.secoue = Math.max(0, sapin.userData.secoue - dt * 1.2); sapin.rotation.z = Math.sin(temps * 30) * 0.05 * sapin.userData.secoue; }
+  sapin.userData.etoile.rotation.y += dt; sapin.userData.boules.forEach((b, i) => b.material.emissiveIntensity = 0.25 + Math.max(0, Math.sin(temps * 3 + i)) * 0.6);
+  if (coffre.userData.ouvre) { coffre.userData.ouvre = Math.max(0, coffre.userData.ouvre - dt * 0.4); couvercle.rotation.x = -0.9 - Math.sin(Math.min(1, (1 - coffre.userData.ouvre) * 3) * Math.PI / 2) * 0.9 * (coffre.userData.ouvre > 0.05 ? 1 : 0); }
+  coffre.userData.lueur.intensity = 1.8 + Math.sin(temps * 3) * 0.5;
+  const hb = coffre.userData.hibou; hb.rotation.y = Math.sin(temps * 0.7) * 0.5; if (hb.userData.hop) { hb.userData.hop = Math.max(0, hb.userData.hop - dt * 2); hb.position.y = 1.25 + Math.sin((1 - hb.userData.hop) * Math.PI) * 0.6; }
+  for (const l of lanternes) if (l.userData.allume) l.userData.halo.material.opacity = 0.65 + Math.sin(temps * 6 + l.position.z) * 0.12;
+  for (const d of chateau.userData.drapeaux) d.rotation.y = Math.sin(temps * 3 + d.position.x) * 0.4;
+  for (const o of interactifs) if (o.userData.saut) { o.userData.saut = Math.max(0, o.userData.saut - dt * 2); o.position.y = solY(o.position.x, o.position.z) + Math.sin((1 - o.userData.saut) * Math.PI) * 0.8; }
+
+  for (let i = particules.length - 1; i >= 0; i--) { const p = particules[i]; p.t += dt; p.v.y -= (p.grav || 3) * dt; p.m.position.addScaledVector(p.v, dt); if (p.tourne) p.m.rotation.x += dt * 9;
+    if (p.m.material && p.m.material.opacity !== undefined && p.m.isSprite) p.m.material.opacity = Math.max(0, 1 - p.t / p.vie);
+    if (p.t > p.vie) { scene.remove(p.m); particules.splice(i, 1); } }
+  if (neige) { const a = neige.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) - dt * (1.5 + (i % 5) * 0.3), x = a.getX(i) + Math.sin(temps + i) * dt * 0.3; if (y < 0) y = 30; a.setXY(i, x, y); } a.needsUpdate = true; }
+  if (FETES) { feuT -= dt; if (feuT <= 0) { feu(); feuT = rnd(0.8, 2.2); }
+    for (let i = feux.length - 1; i >= 0; i--) { const f = feux[i]; f.t += dt; const a = f.pts.geometry.attributes.position;
+      for (let k = 0; k < a.count; k++) { f.vel[k][1] -= 4 * dt; a.setXYZ(k, a.getX(k) + f.vel[k][0] * dt, a.getY(k) + f.vel[k][1] * dt, a.getZ(k) + f.vel[k][2] * dt); }
+      a.needsUpdate = true; f.pts.material.opacity = Math.max(0, 1 - f.t / 1.8); if (f.t > 1.8) { scene.remove(f.pts); f.pts.geometry.dispose(); feux.splice(i, 1); } } }
+
+  // caméra
+  if (mode === 'chateau') cibleVoulue.copy(chateau.position).add(new THREE.Vector3(0, 5, 0)); else { const tgK = courbe.getTangentAt(Math.min(0.999, tKit)); cibleVoulue.copy(kit.position).add(new THREE.Vector3(tgK.x * 2.5, 1.4, tgK.z * 2.5)); }
+  cible.lerp(cibleVoulue, Math.min(1, dt * 3));
+  const tg = courbe.getTangentAt(Math.min(0.999, mode === 'chateau' ? 0.95 : tKit)), base = Math.atan2(-tg.x, -tg.z);
+  const a = base + yaw, haut = mode === 'chateau' ? 16 : 2.6 + dist * 0.3;
+  const camVoulue = new THREE.Vector3(cible.x + Math.sin(a) * dist, cible.y + haut, cible.z + Math.cos(a) * dist);
+  const sol = solY(camVoulue.x, camVoulue.z) + 1.2; if (camVoulue.y < sol) camVoulue.y = sol;
+  camera.position.lerp(camVoulue, Math.min(1, dt * 3.2));
+  camera.lookAt(cible);
+
+  majBulle(dt);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(boucle);
+window.__chemin = { lancerEvolution, etat: () => ({ ANNEE, HEURES, CONT, NIVEAU, PALIER, hAffiche, evo: !!evo }) };
+</script>
+</body>
+</html>
