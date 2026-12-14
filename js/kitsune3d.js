@@ -12,6 +12,8 @@
    Three.js r170 (MIT) en local : js/vendor/three.module.min.js + RoomEnvironment.js. */
 import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+import { mergeVertices } from './vendor/BufferGeometryUtils.js';
 
 const LS = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 
@@ -256,6 +258,7 @@ function renard3D(img, centre){
   function ajouterA(parent, obj, liste){ parent.add(obj); liste.push(obj); return obj; }
   function fabriquerTenue(p){
     const f = FORMES[p - 1], L = [];
+    if (GLB[p]) { const g = rigGlb(GLB[p]); kit.add(g.racine); return { L: [g.racine], f, glb: g }; }
     if (f.tenue === 'costume') {
       const veste = new THREE.MeshPhysicalMaterial({ color: 0x4a2a1a, roughness: .7, sheen: .6, sheenColor: new THREE.Color(0x8a5a3a) });
       const v = ajouterA(torse, new THREE.Mesh(S(.44), veste), L); v.scale.set(1.03, 1.2, .93); v.position.y = .3;
@@ -329,12 +332,91 @@ function renard3D(img, centre){
     const po = new THREE.Mesh(S(.08), CREME); po.position.set(.13, .48, -.18); bonnet.add(po);
     bonnet.position.set(0, .4, -.02); bonnet.rotation.x = -.1; tete.add(bonnet); }
 
+  /* ── Modèles .glb : models/kitsune-N.glb (N = palier 1 à 10) remplacent le Kitsune construit en code
+     pour ce palier. La liste des fichiers présents est dans models/kitsune-glb.json, ex. [4].
+     Le modèle est découpé par noms de pièces (head, ear_, eye_, mouth, upper_arm_, hand_, tail_…)
+     pour garder les animations : respiration, tête, oreilles, clignements, bouche qui parle, queues. ── */
+  const GLB = {}, rigs = new Set();
+  const dossierGlb = new URL('../models/', import.meta.url);
+  fetch(new URL('kitsune-glb.json', dossierGlb), { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(liste => {
+    const ld = new GLTFLoader();
+    (Array.isArray(liste) ? liste : []).forEach(p => ld.load(new URL(`kitsune-${p}.glb`, dossierGlb).href,
+      g => { GLB[p] = g.scene; if (p === palier && !evo && !tenue.glb) changerTenue(p); },
+      undefined, e => console.warn('[Kitsune 3D] modèle', p, e)));
+  }).catch(() => {});
+  function rigGlb(src){
+    src.updateMatrixWorld(true);
+    const items = [];
+    src.traverse(o => { if (!o.isMesh) return;
+      let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+      const zUp = true; if (zUp) g.rotateX(-Math.PI / 2);                 // modèle en Z vers le haut → Y vers le haut, face vers nous
+      g.deleteAttribute('normal'); g = mergeVertices(g); g.computeVertexNormals();
+      items.push({ nom: o.name || '', g, m: o.material }); });
+    const box = new THREE.Box3(); items.forEach(i => { i.g.computeBoundingBox(); box.union(i.g.boundingBox); });
+    const k = 2.45 / (box.max.y - box.min.y), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+    items.forEach(i => { i.g.translate(-cx, -box.min.y, -cz); i.g.scale(k, k, k); i.g.computeBoundingBox(); });
+    /* matières : fourrure douce, métal brillant, flammes lumineuses */
+    const furO = (items.find(i => i.nom === 'head') || {}).m, furC = (items.find(i => i.nom === 'muzzle') || {}).m;
+    const mats = new Map();
+    const matDe = (m, nom) => { const cle = m.uuid + (/flame|glint|gem|jewel/.test(nom) ? 'L' : ''); if (mats.has(cle)) return mats.get(cle);
+      let n;
+      if (m === furO) n = new THREE.MeshPhysicalMaterial({ color: 0xe8621a, roughness: .78, sheen: .35, sheenRoughness: .6, sheenColor: new THREE.Color(0xffc49a) });
+      else if (m === furC) n = new THREE.MeshPhysicalMaterial({ color: 0xf6e6d2, roughness: .8, sheen: .35, sheenColor: new THREE.Color(0xffffff) });
+      else { n = new THREE.MeshPhysicalMaterial({ color: m.color, metalness: m.metalness, roughness: m.roughness, clearcoat: m.metalness > .4 ? .6 : 0 });
+        if (/flame/.test(nom)) { n.emissive = m.color.clone(); n.emissiveIntensity = 1.5; n.metalness = 0; }
+        else if (/gem|jewel/.test(nom)) { n.emissive = m.color.clone(); n.emissiveIntensity = .6; n.clearcoat = 1; }
+        else if (/glint/.test(nom)) { n.emissive = new THREE.Color(0xffffff); n.emissiveIntensity = 1; } }
+      n.envMapIntensity = .5; mats.set(cle, n); return n; };
+    /* squelette : racine → torse (pivot hanches) → tête, bras, queues ; jambes fixes */
+    const cote = nom => { const m = nom.match(/_(-?1)(?:_|$)/); return m ? +m[1] : 0; };
+    const piece = nom => /^(head|ear|cheek|muzzle|nose|mouth|tongue|eye|brow|crown|forehead|blue_flame|hat|horn)/.test(nom) ? 'tete'
+      : /^(upper_arm|forearm|elbow|vambrace|hand|arm_|flame_outer|flame_core|sword|blade|staff|book)/.test(nom) ? 'bras'
+      : /^tail/.test(nom) ? 'queue' : /^(leg|boot|greave|foot)/.test(nom) ? 'jambe' : 'torse';
+    const bb = re => { const b = new THREE.Box3(); items.filter(i => re.test(i.nom)).forEach(i => b.union(i.g.boundingBox)); return b; };
+    const piv = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); g.userData.p = new THREE.Vector3(x, y, z); return g; };
+    const absolu = g => { const v = new THREE.Vector3(); let o = g; while (o && o.userData.p) { v.add(o.userData.p); o = o.parent; } return v; };
+    const racine = new THREE.Group();
+    const bTorse = bb(/^torso/), bTete = bb(/^head$/);
+    const torse = piv(racine, 0, isFinite(bTorse.min.y) ? bTorse.min.y : 1, 0);
+    const tete = piv(torse, 0, (isFinite(bTete.min.y) ? bTete.min.y : 1.8) - torse.position.y, 0);
+    const bras = {}, oreilles = {}, yeux = {}, queues = {};
+    let bouche = null, langue = null;
+    for (const s of [-1, 1]) { const b = bb(new RegExp(`^upper_arm_${s}$`)); if (isFinite(b.min.x)) {
+      const x = s > 0 ? b.min.x : b.max.x, y = (b.min.y + b.max.y) / 2; bras[s] = piv(torse, x, y - torse.position.y, (b.min.z + b.max.z) / 2); } }
+    const ajouter = (i, parent) => { const ab = absolu(parent), m = new THREE.Mesh(i.g, matDe(i.m, i.nom)); m.position.copy(ab).negate(); parent.add(m); return m; };
+    items.forEach(i => { const p = piece(i.nom), s = cote(i.nom);
+      if (p === 'jambe') return ajouter(i, racine);
+      if (p === 'bras' && bras[s]) return ajouter(i, bras[s]);
+      if (p === 'queue') { const n = (i.nom.match(/(\d+)$/) || [0, 0])[1];
+        if (!queues[n]) { const b = i.g.boundingBox; queues[n] = piv(torse, (b.min.x + b.max.x) / 2, b.min.y - torse.position.y, (b.min.z + b.max.z) / 2); queues[n].userData.i = +n; }
+        return ajouter(i, queues[n]); }
+      if (p === 'tete') {
+        if (/^ear/.test(i.nom) && s) { if (!oreilles[s]) { const b = bb(new RegExp(`^ear_${s}$`)); oreilles[s] = piv(tete, (b.min.x + b.max.x) / 2, b.min.y - absolu(tete).y, (b.min.z + b.max.z) / 2); oreilles[s].userData.s = s; } return ajouter(i, oreilles[s]); }
+        if (/^eye/.test(i.nom) && s) { if (!yeux[s]) { const b = bb(new RegExp(`^eye_white_${s}$`)), c = b.getCenter(new THREE.Vector3()), a = absolu(tete); yeux[s] = piv(tete, c.x - a.x, c.y - a.y, c.z - a.z); } return ajouter(i, yeux[s]); }
+        if (i.nom === 'mouth') { const c = i.g.boundingBox.getCenter(new THREE.Vector3()), a = absolu(tete); bouche = piv(tete, c.x - a.x, c.y - a.y, c.z - a.z); return ajouter(i, bouche); }
+        const m = ajouter(i, tete); if (i.nom === 'tongue') langue = m; return m; }
+      return ajouter(i, torse); });
+    const qs = Object.values(queues);
+    const rig = { racine, anim(t, v){
+      torse.scale.set(1 + v.resp, 1 - v.resp * .5, 1 + v.resp); torse.rotation.y = v.torseY; torse.rotation.x = v.fat * .1;
+      tete.rotation.set(v.tete[0], v.tete[1], v.tete[2]);
+      if (bras[1]) bras[1].rotation.z = (v.brasG - .12) * .7;
+      if (bras[-1]) bras[-1].rotation.z = (v.brasD + .12) * .7;
+      qs.forEach(q => { const i = q.userData.i; q.rotation.z = Math.sin(t * (v.fat ? 1.2 : 2.4) - i * .7) * .1 * (1 - v.fat * .6); q.rotation.x = Math.sin(t * 1.3 + i) * .04; });
+      for (const s of [-1, 1]) { if (oreilles[s]) oreilles[s].rotation.z = -v.fat * .7 * s + (s > 0 ? v.fr : 0); if (yeux[s]) yeux[s].scale.y = Math.max(.08, v.ouv); }
+      if (bouche) bouche.scale.set(1 + v.ouvB * .2, 1 + v.ouvB * 3, 1);
+      if (langue) langue.position.y = -absolu(tete).y - v.ouvB * .03;
+    } };
+    rigs.add(rig); racine.userData.rig = rig; return rig;
+  }
+
   /* palier courant (lu sur l'image du Fox 2D, que Fox continue de mettre à jour) */
   const palierImg = () => { const t = parseInt(img.getAttribute('data-tier') || '0', 10); if (t >= 1) return Math.min(10, t);
     const m = (img.getAttribute('src') || '').match(/foxplayer-(\d+)/); if (m) return +m[1];
     try { const l = (window._fox_pre && window._fox_pre.lvl) || parseInt(LS.get('rpg_level') || '1', 10); return Math.min(10, Math.ceil(Math.min(l, 50) / 5)) || 1; } catch(e){ return 1; } };
   let palier = palierImg(), tenue = fabriquerTenue(palier);
   particulesTenue(tenue.f); majBonnet(tenue.f);
+  const montrerCorps = () => { hanches.visible = !tenue.glb; };
 
   /* ── Évolution (comme un Pokémon) ── */
   let evo = null;
@@ -357,9 +439,9 @@ function renard3D(img, centre){
     const tous = meshesDe([kit]);
     if (t < 1.2) blanchir(tous, t / 1.2);
     else if (t < 5.4) { blanchir(tous, 1); const f = 1.2 + Math.pow((t - 1.2) / 4.2, 2) * 14, nouv = Math.sin((t - 1.2) * f * Math.PI) > 0;
-      evo.ancienne.L.forEach(o => o.visible = !nouv); evo.nouvelle.L.forEach(o => o.visible = nouv); kit.scale.setScalar(1 + Math.sin(t * 10) * .03); }
+      evo.ancienne.L.forEach(o => o.visible = !nouv); evo.nouvelle.L.forEach(o => o.visible = nouv); hanches.visible = !(nouv ? evo.nouvelle.glb : evo.ancienne.glb); kit.scale.setScalar(1 + Math.sin(t * 10) * .03); }
     else if (!evo.fini) { evo.fini = true; evo.ancienne.L.forEach(o => o.parent && o.parent.remove(o)); evo.nouvelle.L.forEach(o => o.visible = true);
-      tenue = evo.nouvelle; particulesTenue(tenue.f); majBonnet(tenue.f); kit.scale.setScalar(1); eclat();
+      tenue = evo.nouvelle; particulesTenue(tenue.f); majBonnet(tenue.f); montrerCorps(); rigs.forEach(g => { if (!g.racine.parent) rigs.delete(g); }); kit.scale.setScalar(1); eclat();
       evoTxt.innerHTML = `Félicitations ! Kitsune est devenu<br><b style="color:#e8601c">${tenue.f.nom}</b> !`; }
     else if (t < 6.8) blanchir(meshesDe([kit]), Math.max(0, 1 - (t - 5.4) / 1.2));
     else if (t > 9) { blanchir(meshesDe([kit]), 0); voile.style.opacity = '0'; evoTxt.style.display = 'none'; evo = null; humeur.joie = 1.5; }
@@ -371,7 +453,7 @@ function renard3D(img, centre){
   /* Palier : Fox le pose sur l'image (updatePNJLevel, au chargement puis à chaque niveau).
      On compare au dernier palier VU en 3D (FOX_3D_PALIER) : s'il a monté, même pendant ton
      absence, Kitsune évolue sous tes yeux ; sinon on applique simplement la bonne tenue. */
-  const changerTenue = p => { tenue.L.forEach(o => o.parent && o.parent.remove(o)); tenue = fabriquerTenue(p); particulesTenue(tenue.f); majBonnet(tenue.f); };
+  const changerTenue = p => { tenue.L.forEach(o => o.parent && o.parent.remove(o)); rigs.forEach(g => { if (!g.racine.parent) rigs.delete(g); }); tenue = fabriquerTenue(p); particulesTenue(tenue.f); majBonnet(tenue.f); montrerCorps(); };
   function verifierPalier(){
     if (evo || !img.hasAttribute('data-tier')) return;
     const p = palierImg(), vu = parseInt(LS.get('FOX_3D_PALIER') || '0', 10) || 0;
@@ -432,6 +514,7 @@ function renard3D(img, centre){
     let ouvB = 0; if (parole > 0) { parole -= dt; ouvB = Math.max(0, Math.sin(t * 16) * .6 + Math.sin(t * 9.3) * .4) ; }
     else if (fat > .5 && Math.sin(t * .35) > .97) ouvB = .9;
     else if (joie > .4) ouvB = .35;
+    if (rigs.size) { const v = { resp, torseY: torse.rotation.y, fat, tete: [tete.rotation.x, tete.rotation.y, tete.rotation.z], brasG: brasG.rotation.z, brasD: brasD.rotation.z, ouv, ouvB, fr }; rigs.forEach(g => g.anim(t, v)); }
     gueule.scale.y = .05 + ouvB * .8; gueule.position.y = -.03 - ouvB * .04; langue.visible = ouvB > .25; sourire.visible = ouvB < .2;
     /* cape et ailes */
     for (const o of tenue.L) { if (o.userData.cape) o.rotation.x = Math.sin(t * 1.6) * .04 - .05; if (o.userData.aile) o.rotation.y = o.userData.aile * (Math.sin(t * 3.2) * .25 + .15); }
