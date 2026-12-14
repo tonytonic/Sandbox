@@ -8,7 +8,7 @@
    - Humeur : pénalité (gameState.burnout) élevée → oreilles basses, yeux fatigués ; XP gagnée → petit saut.
    Le Kitsune est construit en code (formes arrondies, matières douces). Des modèles .glb générés
    depuis les 10 images pourront le remplacer plus tard (KITSUNE_GLB, voir chargerGlb()).
-   Désactivable : localStorage FOX_3D = '0' (bouton 2D/3D dans la barre de Fox).
+   Toujours actif (sans WebGL, Fox reste en 2D).
    Three.js r170 (MIT) en local : js/vendor/three.module.min.js + RoomEnvironment.js. */
 import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -58,12 +58,18 @@ function decor3D(){
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75)); r.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   const U = { tCol: { value: null }, tDep: { value: null }, uCover: { value: new THREE.Vector2(1, 1) }, uOff: { value: new THREE.Vector2() },
-              uZoom: { value: 0 }, uFocus: { value: .55 }, uCam: { value: new THREE.Vector3(.5, .5, 1) }, uC: { value: new THREE.Vector2(.5, .6) }, uT: { value: 0 } };
+              uZoom: { value: 0 }, uFocus: { value: .55 }, uCam: { value: new THREE.Vector3(.5, .5, 1) }, uC: { value: new THREE.Vector2(.5, .6) }, uT: { value: 0 },
+              uChute: { value: [0, 0, 0].map(() => new THREE.Vector4(-1, -1, -1, -1)) }, uEau: { value: [0, 0].map(() => new THREE.Vector4(-1, -1, -1, -1)) } };
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
       uniform sampler2D tCol, tDep; uniform vec2 uCover, uOff, uC; uniform vec3 uCam; uniform float uZoom, uFocus, uT; varying vec2 vUv;
+      uniform vec4 uChute[3]; uniform vec4 uEau[2];
       float D(vec2 p){ return pow(texture2D(tDep, p).r, 0.75); }
+      float h1(vec2 x){ return fract(sin(dot(x, vec2(127.1, 311.7))) * 43758.5453); }
+      float bruit(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0)), f.x), f.y); }
+      float zone(vec4 r, vec2 p){ vec2 a = smoothstep(r.xy, r.xy + 0.02, p) * (1.0 - smoothstep(r.zw - 0.02, r.zw, p)); return a.x * a.y; }
       vec2 P(vec2 b, float z){ float k = z - uFocus; return uC + (b - uC - uOff * k) / (1.0 + uZoom * k); }
       void main(){
         vec2 b = uCam.xy + (vUv - 0.5) * uCover / uCam.z;          // caméra : centre et zoom (suit Kitsune)
@@ -71,7 +77,16 @@ function decor3D(){
         for (int i = 1; i <= 26; i++) { z1 = 1.0 - float(i) / 26.0; if (D(P(b, z1)) >= z1) break; z0 = z1; }
         for (int k = 0; k < 5; k++) { float m = (z0 + z1) * 0.5; if (D(P(b, m)) >= m) z1 = m; else z0 = m; }
         vec2 p = clamp(P(b, z1), 0.001, 0.999);
-        vec4 c = texture2D(tCol, p);
+        /* cascades qui coulent, eau qui ondule et scintille */
+        float mc = max(max(zone(uChute[0], p), zone(uChute[1], p)), zone(uChute[2], p));
+        float me = max(zone(uEau[0], p), zone(uEau[1], p));
+        vec2 q = p;
+        if (mc > 0.0) { q.y += (bruit(vec2(p.x * 90.0, p.y * 14.0 + uT * 3.0)) - 0.5) * 0.007 * mc;
+                        q.x += (bruit(vec2(p.x * 60.0, p.y * 30.0 + uT * 4.0)) - 0.5) * 0.002 * mc; }
+        if (me > 0.0) { q.x += sin(p.y * 420.0 + uT * 1.6 + sin(p.x * 60.0) * 2.0) * 0.0012 * me; q.y += sin(p.x * 90.0 + uT * 1.1) * 0.0008 * me; }
+        vec4 c = texture2D(tCol, q);
+        if (mc > 0.0) c.rgb += vec3(0.85, 0.93, 1.0) * smoothstep(0.62, 0.95, bruit(vec2(p.x * 140.0, p.y * 9.0 + uT * 5.0))) * 0.22 * mc;
+        if (me > 0.0) c.rgb += vec3(1.0, 0.95, 0.8) * smoothstep(0.8, 0.97, bruit(p * vec2(260.0, 520.0) + vec2(uT * 0.7, uT * 0.2))) * 0.3 * me;
         float l = dot(c.rgb, vec3(.3, .59, .11));
         c.rgb *= 1.0 + smoothstep(.72, .98, l) * 0.12 * sin(uT * 2.2 + p.x * 37.0 + p.y * 53.0);   // les lumières scintillent
         gl_FragColor = c;
@@ -152,7 +167,69 @@ function decor3D(){
     const bx = C.x + (u - C.x) * s + o.x * k, by = C.y + (vt - C.y) * s + o.y * k;
     const cm = U.uCam.value;
     return { x: (.5 + (bx - cm.x) * cm.z / U.uCover.value.x) * 2 - 1, y: (.5 + (by - cm.y) * cm.z / U.uCover.value.y) * 2 - 1, s: s * cm.z }; };
+  animerDecor({ scene, hooks, profondeur, ecran, U, src: () => bg.getAttribute('src') });
   return { scene, hooks, profondeur, ecran, pret: () => pret, U, src: () => bg.getAttribute('src') };
+}
+
+/* ════════════════════════════ LE DÉCOR S'ANIME ════════════════════════════
+   Pour chaque décor : cascades qui coulent et eau qui ondule (dans le shader, zones ci-dessous),
+   et selon la saison : feux d'artifice et étoiles filantes (Noël), papillons (printemps),
+   mouettes (été), feuilles qui tombent (automne). La neige d'hiver est gérée plus haut. */
+const DECORS = {   /* zones en 0..1 dans l'image (x0, y0, x1, y1), y vers le bas */
+  'fox-bg-noel': { chutes: [[.40, .33, .47, .43], [.57, .33, .66, .43]], eau: [[.42, .44, .78, .58]], ciel: [.15, .01, .95, .20], effets: ['feux', 'filantes'] },
+  'fox-bg':      { chutes: [[.38, .30, .52, .40]], eau: [[.28, .40, .72, .50]], ciel: [.1, .02, .9, .16], effets: [] },
+  'fox-bg-2':    { chutes: [[.33, .37, .42, .47], [.52, .36, .59, .46]], eau: [[.35, .47, .76, .58]], ciel: [.1, .02, .9, .18], effets: ['papillons'] },
+  'fox-bg-3':    { chutes: [], eau: [[.0, .38, 1, .50]], ciel: [.05, .03, .95, .25], effets: ['mouettes'] },
+  'fox-bg-4':    { chutes: [[.33, .37, .43, .47], [.50, .38, .60, .47]], eau: [[.30, .48, .62, .56]], ciel: [.05, .02, .95, .18], effets: ['feuilles'] },
+};
+function texDessin(f, w = 64, h = 64){ const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function animerDecor(D){
+  const nomDecor = () => ((D.src() || '').split('/').pop() || '').split('?')[0].replace(/\.[a-z]+$/i, '').toLowerCase();
+  let actuel = null, cfg = null, objets = [];
+  const vider = () => { objets.forEach(o => D.scene.remove(o.sp)); objets = []; };
+  const pxNdc = n => n * 2 / innerHeight;          // taille en pixels → unités écran
+  const add = (o, couleur, tex, additif = true) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex || haloTex(), color: couleur, transparent: true, depthTest: false, depthWrite: false, blending: additif ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    sp.renderOrder = 2; D.scene.add(sp); o.sp = sp; objets.push(o); return o; };
+  const texPapillon = texDessin(x => { x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.ellipse(32 + s * 14, 24, 14, 18, s * .4, 0, 7); x.fill(); x.beginPath(); x.ellipse(32 + s * 11, 44, 9, 12, -s * .3, 0, 7); x.fill(); } x.fillStyle = '#333'; x.fillRect(30, 18, 4, 34); });
+  const texMouette = texDessin(x => { x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(4, 26); x.quadraticCurveTo(18, 12, 32, 34); x.quadraticCurveTo(46, 12, 60, 26); x.stroke(); });
+  const texFeuille = texDessin(x => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(32, 4); x.quadraticCurveTo(62, 30, 32, 60); x.quadraticCurveTo(2, 30, 32, 4); x.fill(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.beginPath(); x.moveTo(32, 8); x.lineTo(32, 58); x.stroke(); });
+  const texFilante = texDessin((x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.85, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = g; x.fillRect(0, h / 2 - 2, w, 4); }, 128, 8);
+  let feuT = 1, filT = 5;
+  function preparer(){
+    vider(); actuel = nomDecor(); cfg = DECORS[actuel] || DECORS['fox-bg'];
+    const tv = r => new THREE.Vector4(r[0], 1 - r[3], r[2], 1 - r[1]);
+    D.U.uChute.value.forEach((v, i) => v.copy(cfg.chutes[i] ? tv(cfg.chutes[i]) : new THREE.Vector4(-1, -1, -1, -1)));
+    D.U.uEau.value.forEach((v, i) => v.copy(cfg.eau[i] ? tv(cfg.eau[i]) : new THREE.Vector4(-1, -1, -1, -1)));
+    if (cfg.effets.includes('papillons')) for (let i = 0; i < 6; i++) add({ type: 'papillon', u: rnd(.25, .75), v: rnd(.55, .8), a: rnd(0, 6.28), ph: rnd(0, 6) }, [0xffd34d, 0x8fd3ff, 0xff9fd0, 0xffffff][i % 4], texPapillon, false);
+    if (cfg.effets.includes('mouettes')) for (let i = 0; i < 3; i++) add({ type: 'mouette', u: rnd(0, 1), v: rnd(cfg.ciel[1] + .03, cfg.ciel[3]), vit: rnd(.015, .03), ph: rnd(0, 6) }, 0xffffff, texMouette, false);
+    if (cfg.effets.includes('feuilles')) for (let i = 0; i < 22; i++) add({ type: 'feuille', u: rnd(0, 1), v: rnd(0, 1), vit: rnd(.02, .05), ph: rnd(0, 6), z: rnd(.3, 1) }, [0xe0701a, 0xc8401a, 0xf0a020, 0x9a3010][i % 4], texFeuille, false);
+  }
+  function feuArtifice(){ const c = cfg.ciel, u = rnd(c[0], c[2]), v = rnd(c[1] + .02, c[3]), coul = [0xffd060, 0xff5fd0, 0x5fc8ff, 0xb070ff, 0xff7040, 0x7dff9a][Math.floor(Math.random() * 6)];
+    add({ type: 'fusee', u, v: c[3] + .12, cible: v, coul }, 0xfff0c0); }
+  function eclat(u, v, coul){ const n = 42; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + rnd(-.05, .05), s = rnd(.05, .1);
+    add({ type: 'etin', u, v, vu: Math.cos(a) * s, vv: Math.sin(a) * s * .75, t: 0, vie: rnd(1.3, 2) }, coul); } }
+  D.hooks.push((t, d) => {
+    if (nomDecor() !== actuel) preparer();
+    if (cfg.effets.includes('feux')) { feuT -= d; if (feuT <= 0) { feuArtifice(); feuT = rnd(1.2, 3); } }
+    if (cfg.effets.includes('filantes')) { filT -= d; if (filT <= 0) { const c = cfg.ciel; add({ type: 'filante', u: rnd(c[0], c[2] - .2), v: rnd(c[1], c[3] - .05), t: 0 }, 0xffffff, texFilante); filT = rnd(6, 14); } }
+    for (let i = objets.length - 1; i >= 0; i--) { const o = objets[i], sp = o.sp, m = sp.material; let z = .05, taille = 6, fin = false;
+      if (o.type === 'fusee') { o.v -= d * .25; taille = 5; if (o.v <= o.cible) { eclat(o.u, o.v, o.coul); fin = true; } }
+      else if (o.type === 'etin') { o.t += d; o.u += o.vu * d; o.v += o.vv * d; o.vv += d * .05; o.vu *= 1 - d * .8; o.vv *= 1 - d * .6;
+        m.opacity = Math.max(0, 1 - o.t / o.vie) * (.7 + .3 * Math.sin(o.t * 30 + i)); taille = 5 * (1 - o.t / o.vie * .5); fin = o.t > o.vie; }
+      else if (o.type === 'filante') { o.t += d; o.u += d * .5; o.v += d * .18; m.rotation = -Math.atan2(.18 * innerHeight, .5 * innerWidth); m.opacity = Math.sin(Math.min(1, o.t / .9) * Math.PI); fin = o.t > .9; }
+      else if (o.type === 'papillon') { o.a += (Math.sin(t * .7 + o.ph) * 1.5) * d; o.u += Math.cos(o.a) * .03 * d; o.v += Math.sin(o.a) * .02 * d;
+        if (o.u < .15 || o.u > .85 || o.v < .5 || o.v > .85) o.a += Math.PI * d * 2; z = D.profondeur(o.u, o.v); taille = 14 + z * 12; }
+      else if (o.type === 'mouette') { o.u += o.vit * d; if (o.u > 1.1) { o.u = -.1; o.v = rnd(cfg.ciel[1] + .03, cfg.ciel[3]); } o.v += Math.sin(t * .8 + o.ph) * .004 * d; taille = 14; }
+      else if (o.type === 'feuille') { o.v += o.vit * d; o.u += Math.sin(t * 1.3 + o.ph) * .02 * d; m.rotation = t * 1.5 + o.ph; z = o.z; taille = 10 + o.z * 12; if (o.v > 1.02) { o.v = -.02; o.u = rnd(0, 1); } }
+      if (fin) { D.scene.remove(sp); objets.splice(i, 1); continue; }
+      const e = D.ecran(o.u, o.v, z), k = pxNdc(taille) * (e.s || 1);
+      sp.position.set(e.x, e.y, 0);
+      if (o.type === 'papillon') sp.scale.set(k * innerHeight / innerWidth * (.25 + Math.abs(Math.sin(t * 14 + o.ph)) * .75), k, 1);
+      else if (o.type === 'mouette') sp.scale.set(k * innerHeight / innerWidth, k * (.6 + Math.abs(Math.sin(t * 5 + o.ph)) * .4), 1);
+      else if (o.type === 'filante') sp.scale.set(pxNdc(90) * innerHeight / innerWidth, pxNdc(5), 1);
+      else sp.scale.set(k * innerHeight / innerWidth, k, 1);
+    }
+  });
 }
 
 /* ════════════════════════════ KITSUNE QUI MARCHE DANS LE DÉCOR ════════════════════════════
@@ -867,4 +944,4 @@ function renard3D(img, centre){
 }
 
 /* démarrage (en fin de fichier : toutes les constantes sont prêtes) */
-if (LS.get('FOX_3D') !== '0') demarrer();
+demarrer();
