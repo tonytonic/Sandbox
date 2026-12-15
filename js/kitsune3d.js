@@ -356,7 +356,7 @@ function renardScene(img, centre, D){
      balade : promenade ; avant : jusqu'au pied de la falaise ; pied → haut : grappin ; apres : jusqu'au château. */
   const CHEMINS = {
     'fox-bg-noel': { balade: [[.42, .80], [.60, .78], [.52, .72], [.40, .76], [.58, .70], [.47, .83], [.64, .82], [.36, .82]],
-                     avant: [[.58, .70], [.63, .63], [.70, .57], [.78, .49]], pied: [.77, .44], haut: [.73, .34], apres: [[.72, .30]] },
+                     avant: [[.56, .72], [.60, .65]], pied: [.61, .615], haut: [.72, .355], apres: [[.72, .30]] },   // grappin lancé du bord du lac jusqu'en haut de la falaise : il traverse au-dessus de l'eau, accroché à la corde
     'fox-bg':      { balade: [[.42, .80], [.58, .78], [.50, .70], [.38, .74], [.56, .66], [.46, .84], [.62, .82]],
                      avant: [[.52, .64], [.55, .56], [.62, .51]], pied: [.70, .44], haut: [.70, .32], apres: [[.68, .27]] },
     'fox-bg-2':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.62, .66], [.46, .86], [.66, .80]],
@@ -377,7 +377,9 @@ function renardScene(img, centre, D){
     if (c.pied) retour.push(P(c.haut, { grappin: 'descend', vers: c.pied }));
     c.avant.slice().reverse().forEach(a => retour.push(P(a)));
     retour.push(P(c.balade[0], { pause: rnd(3, 6) }));
-    file = aller.concat(retour); cible = file.shift(); balades = 0;
+    /* on part de l'étape du trajet la plus proche (pas de retour en arrière) */
+    let k0 = 0, dmin = 9; c.avant.forEach((p, i) => { const dd = Math.hypot(p[0] - pos.u, p[1] - pos.v); if (dd < dmin) { dmin = dd; k0 = i; } });
+    file = aller.slice(k0).concat(retour); cible = file.shift(); balades = 0;
   }
   const humeur = { saut: 0, parle: 0, ecrase: 0 };
   const choisir = () => { if (balades >= 3 && Math.random() < .6) return voyage();
@@ -449,10 +451,12 @@ function renardScene(img, centre, D){
   verifierPalier();
 
   /* ── grappin : il lance le crochet en haut de la falaise, grimpe à la corde (ou redescend en rappel) ── */
-  function grappin(de, vers, monte){ action = { t: 0, de: { u: de.u, v: de.v }, a: { u: vers[0], v: vers[1] }, monte, dureeG: monte ? 4.2 : 2.4 }; }
+  function grappin(de, vers, monte){ const L = Math.hypot(vers[0] - de.u, vers[1] - de.v);
+    action = { t: 0, de: { u: de.u, v: de.v }, a: { u: vers[0], v: vers[1] }, monte, dureeG: (monte ? 2.4 : 1.4) + L * 9,
+               zde: D.profondeur(de.u, de.v), za: D.profondeur(vers[0], vers[1]) }; }
   const lisse = x => x * x * (3 - 2 * x);
 
-  let ph = 0, marche = 0, regard = 0, regardC = 0, regardT = 2;
+  let ph = 0, marche = 0, regard = 0, regardC = 0, regardT = 2, zLisse = -1;
   D.hooks.push((t, d) => {
     if (!forme) { renard.visible = ombre.visible = false; zone.style.display = 'none'; return; }
     renard.visible = ombre.visible = true; zone.style.display = '';
@@ -506,7 +510,12 @@ function renardScene(img, centre, D){
     U.uQueue.value = t * (marche > .5 ? 6 : humeur.parle > 0 || enVisite ? 8 : 2.6);
     U.uPenche.value = penche + (grimpe ? Math.sin(ph) * .06 : 0);
     /* caméra : quand Kitsune s'éloigne (château, falaise), elle zoome doucement et le suit */
-    const z = D.profondeur(pos.u, pos.v), base = .07 + Math.pow(z, 1.5) * .5;
+    /* profondeur de Kitsune : pendant le grappin, de la falaise au bord (sans regarder l'eau ou le panneau en dessous) ;
+       en marchant, lissée pour qu'un objet du premier plan (panneau, cadeau) ne le fasse pas grossir d'un coup */
+    let zb = D.profondeur(pos.u, pos.v);
+    if (action) { const A = action, L = Math.hypot(A.a.u - A.de.u, A.a.v - A.de.v) || 1, k = Math.min(1, Math.hypot(pos.u - A.de.u, pos.v - A.de.v) / L); zb = A.zde + (A.za - A.zde) * k; }
+    zLisse = zLisse < 0 || action ? zb : zLisse + (zb - zLisse) * Math.min(1, d * 1.5);
+    const z = zLisse, base = .07 + Math.pow(z, 1.5) * .5;
     { const cm = D.U.uCam.value, cov = D.U.uCover.value, Z = Math.min(2.4, Math.max(1, .3 / base));
       cm.z += (Z - cm.z) * Math.min(1, d * .8);
       const hx = .5 * cov.x / cm.z, hy = .5 * cov.y / cm.z;
