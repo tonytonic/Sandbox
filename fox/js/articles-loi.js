@@ -328,8 +328,8 @@ const ARTICLES_LOI = [
   },
   {
     art: "Art. L3121-64", titre: "Forfait jours — accord collectif obligatoire",
-    def: "Le recours au forfait jours nécessite un accord collectif qui détermine les catégories concernées, le nombre maximum de jours, les modalités de suivi de la charge de travail et du droit à la déconnexion.",
-    ex: "Sans accord collectif valide, le forfait jours est nul et le salarié peut revendiquer le paiement de toutes ses heures supplémentaires sur 3 ans.",
+    def: "Le recours au forfait jours nécessite un accord collectif qui détermine les catégories concernées, le nombre maximum de jours, les modalités de suivi de la charge de travail et du droit à la déconnexion. Si l'accord ne prévoit pas ce suivi, l'employeur peut appliquer lui-même les garanties de l'article L3121-65 (document de contrôle des jours, suivi de la charge, entretien annuel) ; s'il en oublie une seule, la convention est nulle (Cass. soc. 18 nov. 2026, n° 24-18.263 et 25-15.641).",
+    ex: "Sans accord collectif valide, le forfait jours est nul et le salarié peut revendiquer le paiement de toutes ses heures supplémentaires sur 3 ans. Pour la période avant le 10 août 2016, un accord insuffisant rend la convention nulle, sans rattrapage possible.",
     mots: ["forfait jours", "accord collectif", "validité", "suivi charge", "entretien annuel"]
   },
   {
@@ -813,13 +813,13 @@ const ARTICLES_LOI = [
   {
     art: "Art. L3171-4", titre: "Preuve des heures supplémentaires",
     def: "En cas de litige relatif à l'existence ou au nombre des heures de travail accomplies, l'employeur fournit au juge les éléments de nature à justifier les horaires effectivement réalisés par le salarié. Le juge forme sa conviction en tenant compte de l'ensemble des éléments produits.",
-    ex: "Si un salarié produit des agendas, des mails tardifs, des témoignages attestant d'heures non payées, l'employeur doit fournir ses propres preuves. En cas de doute, le juge tranche en faveur du salarié.",
+    ex: "Si un salarié produit des agendas, des mails tardifs, des témoignages attestant d'heures non payées, l'employeur doit fournir ses propres preuves. Un calendrier indiquant 40 à 50 h par semaine, ou un horaire moyen par jour, suffit si l'employeur ne produit aucun relevé (Cass. soc. 25/11/2026, n° 24-22.690). Un relevé imparfait (trajets inclus, pauses non déduites) ne peut pas être écarté en bloc : le juge chiffre lui-même les heures dues (Cass. soc. 02/12/2026, n° 25-16.310). Les heures faites malgré une interdiction de l'employeur restent dues si elles étaient nécessaires aux tâches confiées (n° 25-17.862). En cas de doute, le juge tranche en faveur du salarié.",
     mots: ["preuve heures supplémentaires", "litige", "juge", "éléments de preuve", "doute"]
   },
   {
     art: "Art. L3231-1 + L3231-4", titre: "Salaire minimum interprofessionnel de croissance — SMIC",
     def: "Tout salarié perçoit une rémunération au moins égale au salaire minimum interprofessionnel de croissance (SMIC). Aucune dérogation n'est possible. Le SMIC est revalorisé au moins une fois par an.",
-    ex: "En 2026, le SMIC horaire brut est de 12,31 euros. Aucun salarié ne peut légalement percevoir moins, même à temps partiel. La convention collective peut prévoir plus.",
+    ex: "Depuis le 1er décembre 2026, le SMIC horaire brut est de 12,51 euros. Aucun salarié ne peut légalement percevoir moins, même à temps partiel. La convention collective peut prévoir plus.",
     mots: ["SMIC", "salaire minimum", "rémunération", "revalorisation", "plancher"]
   },
   {
