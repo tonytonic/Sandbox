@@ -488,19 +488,19 @@ const REGLES_HS = {
   PEMP40: {
     id:'PEMP40', nom:'Particuliers employeurs — seuil 40h',
     seuil:40, taux1:25, palier1:8, taux_inter:null, palier_inter:null, taux2:50,
-    contingent:220, sansContingent:true, maxHebdo:50, debutSemaine:1,
+    contingent:220, sansContingent:true, maxHebdo:50, maxMoyenne:48, maxMoyenneSemaines:12, debutSemaine:1, // 04/10/2026 : art. 134 (durée régulière) : 48 h en moyenne sur 12 semaines, 50 h au plus sur une semaine
     feriesChomes: 11, feriesMajoration: 0,
     feries1erMaiMajoration: 100, feriesAlsaceMoselle: false,
-    notes:'Salariés du particulier employeur (IDCC 3239). Pas de contingent annuel d\'heures sup (le Code du travail sur la durée du travail ne s\'applique pas, L7221-2 ; la convention n\'en fixe pas) : le 220 h n\'est qu\'un repère interne, jamais affiché ni utilisé pour alerter. Heures sup au-delà de 40h de travail effectif (moyenne sur 8 semaines, art. 136) : +25 % de la 41e à la 48e h, +50 % de la 49e à la 50e h (art. 147), 50h max. Les règles du Code sur le temps partiel ne s\'appliquent pas (L7221-2). Assistant(e) maternel(le) : seuil 45h et majoration fixée au contrat (min. 10 %, art. 96.2 et 110.1), non modélisé ici.'
+    notes:'Salariés du particulier employeur (IDCC 3239). Pas de contingent annuel d\'heures sup (le Code du travail sur la durée du travail ne s\'applique pas, L7221-2 ; la convention n\'en fixe pas) : le 220 h n\'est qu\'un repère interne, jamais affiché ni utilisé pour alerter. Heures sup au-delà de 40h de travail effectif, décomptées par semaine du lundi 0 h au dimanche 24 h (art. 136) ; seulement en cas de durée de travail irrégulière : au-delà d\'une moyenne de 40h sur 8 semaines consécutives (l\'appli compte semaine par semaine). Durée maximale (art. 134) : durée régulière 48h en moyenne sur 12 semaines sans dépasser 50h dans la semaine ; durée irrégulière 48h au plus par semaine. Majorations : +25 % de la 41e à la 48e h, +50 % de la 49e à la 50e h (art. 147), 50h max. Les règles du Code sur le temps partiel ne s\'appliquent pas (L7221-2). Assistant(e) maternel(le) : seuil 45h et majoration fixée au contrat (min. 10 %, art. 96.2 et 110.1), non modélisé ici.'
   },
 
   AMAT45: {
     id:'AMAT45', nom:'Assistant(e) maternel(le) — seuil 45h',
     seuil:45, taux1:10, palier1:3, taux_inter:null, palier_inter:null, taux2:10,
-    contingent:220, sansContingent:true, maxHebdo:48, debutSemaine:1,
+    contingent:220, sansContingent:true, maxHebdo:48, maxHebdoMoyenne:true, maxMoyenne:48, maxMoyenneSemaines:17, debutSemaine:1, // 04/10/2026 : 48 h en MOYENNE sur 4 mois (art. 96.3), par contrat, pas un plafond par semaine ; 4 mois ≈ 17 semaines
     feriesChomes: 11, feriesMajoration: 0,
     feries1erMaiMajoration: 100, feriesAlsaceMoselle: false,
-    notes:'Pas de contingent annuel d\'heures sup (convention et L7221-2). Assistant(e) maternel(le) agréé(e) (IDCC 3239, socle assistant maternel). Durée conventionnelle 45h (art. 96.2) ; heures au-delà de 45h majorées au taux fixé dans le contrat, au moins 10 % (art. 110.1) — l\'appli applique ce minimum de 10 % ; durée maximale 48h en moyenne (art. 96.3). Heures entre le contrat et 45h : heures complémentaires, majoration seulement si le contrat la prévoit (art. 110.2).'
+    notes:'Pas de contingent annuel d\'heures sup (convention et L7221-2). Assistant(e) maternel(le) agréé(e) (IDCC 3239, socle assistant maternel). Durée conventionnelle 45h (art. 96.2) ; heures au-delà de 45h majorées au taux fixé dans le contrat, au moins 10 % (art. 110.1) — l\'appli applique ce minimum de 10 % ; durée maximale 48h en moyenne sur 4 mois, par contrat (art. 96.3). Heures entre le contrat et 45h : heures complémentaires, majoration seulement si le contrat la prévoit (art. 110.2).'
   },
 
   // ─────────────────────────────────────────────────────────
@@ -734,7 +734,7 @@ const CCN_ALIASES = [
   {i:3127,b:null,n:"Entreprises services à la personne",s:"Services personne",g:"DC",fj:false},
   {i:3203,b:null,n:"Structures coopératives agricoles bétail viande",s:"Coopérative viande",g:"DC",fj:false},
   {i:2543,b:null,n:"Cabinets géomètres-experts topographes",s:"Géomètre expert",g:"DC",fj:false,x:{contingent:180, src:'art. 9.4 : 180 h (90 h si horaire modulé)'}},
-  {i:3230,b:null,n:"Presse quotidienne et hebdomadaire",s:"Presse",g:"DC",fj:false},
+  {i:3230,b:null,n:"Presse magazine et presse d'information spécialisée",s:"Presse",g:"DC",fj:false},
   
   {i:3239,b:null,n:"Particuliers employeurs emploi à domicile",s:"Emploi domicile",g:"PEMP40",fj:false},  // 03/10/2026 : seuil 40h (art. 136-147)
   {i:3239,b:null,n:"Assistant(e) maternel(le) agréé(e) — particuliers employeurs",s:"Assistant maternel",g:"AMAT45",fj:false},  // 03/10/2026 : seuil 45h (art. 96.2, 110.1)
@@ -759,7 +759,7 @@ const CCN_ALIASES = [
   {i:1031,b:null,n:"Fédération nationale des associations familiales rurales (FNAFR)",s:"Associations familiales rurales",g:"DC",fj:false},
   {i:1147,b:3168,n:"Personnel des cabinets médicaux",s:"Cabinets médicaux",g:"DC",fj:false},
   {i:1182,b:3183,n:"Personnels des ports de plaisance",s:"Ports de plaisance",g:"DC",fj:false},
-  {i:1285,b:null,n:"Entreprises artistiques et culturelles (SYNDEAC)",s:"Entreprises artistiques culturelles",g:"DC",fj:false,x:{contingent:130, src:'art. VI.9 : 130 h ; majorations calculées à l\'année (art. VI.12 : 25 % pour les 80 premières HS de l\'année, 50 % ensuite), non modélisé'}},
+  {i:1285,b:null,n:"Entreprises artistiques et culturelles (SYNDEAC)",s:"Entreprises artistiques culturelles",g:"DC",fj:true,x:{contingent:130, src:'art. VI.9 : 130 h ; majorations calculées à l\'année (art. VI.12 : 25 % pour les 80 premières HS de l\'année, 50 % ensuite), non modélisé. Forfait jours : art. VI.16 (accord du 22/07/2026, non étendu) : 218 j max, 235 j avec renonciation (+10 % min), salaire minimal spécifique au-delà de 204 j'}},  // MAJ 11/12/2026 : fj true (accord forfait jours du 22/07/2026)
   {i:1311,b:3227,n:"Restauration ferroviaire",s:"Restauration ferroviaire",g:"DC",fj:false},
   {i:1316,b:3151,n:"Organismes de tourisme social et familial",s:"Tourisme social familial",g:"DC",fj:false},
   {i:1396,b:3127,n:"Industries de produits alimentaires élaborés",s:"Produits alimentaires élaborés",g:"DC",fj:false},
@@ -777,7 +777,7 @@ const CCN_ALIASES = [
   {i:1539,b:null,n:"Commerces de détail de papeterie, fournitures de bureau, bureautique, informatique et librairie",s:"Papeterie fournitures bureau",g:"DC",fj:false},
   {i:1557,b:3049,n:"Commerce des articles de sports et d'équipements de loisirs",s:"Sports équipements loisirs",g:"DC",fj:false},
   {i:1558,b:3238,n:"Personnel des industries céramiques de France",s:"Industries céramiques",g:"DC",fj:false},
-  {i:1586,b:3125,n:"Industrie de la salaison, charcuterie en gros et conserves de viandes",s:"Salaison charcuterie gros",g:"DC",fj:false,x:{contingent:155, src:'accord du 12/11/2009 : 155 h à défaut d\'accord d\'entreprise'}},
+  {i:1586,b:3125,n:"Industrie de la salaison, charcuterie en gros et conserves de viandes",s:"Salaison charcuterie gros",g:"DC",fj:true,x:{contingent:155, src:'accord du 12/11/2009 : 155 h à défaut d\'accord d\'entreprise. Forfait jours : accord du 15/06/2026 (cadres à partir du coefficient 350, 218 jours max, non étendu)'}},  // MAJ 15/12/2026 : fj true (accord forfait jours du 15/06/2026)
   {i:1589,b:3256,n:"Mareyeurs-expéditeurs",s:"Mareyeurs expéditeurs",g:"DC",fj:false,x:{contingent:280, src:'avenant n° 27 du 26/06/2009 : 280 h'}},
   {i:1605,b:3260,n:"Entreprises de désinfection, désinsectisation, dératisation (3D)",s:"Désinfection dératisation",g:"DC",fj:false},
   {i:1611,b:3261,n:"Entreprises de logistique de communication écrite directe",s:"Logistique publicité directe",g:"DC",fj:false,x:{contingent:180, src:'art. 28.6 : 180 h (140 h en cas de variations annuelles)'}},
@@ -822,9 +822,9 @@ const CCN_ALIASES = [
   {i:3220,b:3385,n:"Offices publics de l'habitat",s:"Offices publics habitat",g:"DC",fj:false},
   {i:3221,b:null,n:"Agences de presse (employés, techniciens, cadres)",s:"Agences de presse",g:"DC",fj:false,x:{palier1:5, src:'art. 7.2.2 : +25 % pour les 5 premières HS, +50 % ensuite'}},
   {i:3223,b:null,n:"Transports et services maritimes, personnels navigants officiers",s:"Transports maritimes officiers",g:"DC",fj:false},
-  {i:3225,b:null,n:"Éditeurs de la presse magazine (employés et cadres)",s:"Presse magazine",g:"DC",fj:false},
+  {i:3225,b:null,n:"Éditeurs de la presse magazine (fusionnée dans l'IDCC 3230)",s:"Presse magazine",g:"DC",fj:false},
   {i:3228,b:null,n:"Armateurs de services de passages d'eau, personnel navigant",s:"Passages d'eau navigants",g:"DC",fj:false},
-  {i:3229,b:null,n:"Personnel sédentaire du transport de marchandises en navigation intérieure",s:"Navigation intérieure marchandises",g:"DC",fj:false},
+  {i:3229,b:null,n:"Personnel sédentaire du transport de marchandises en navigation intérieure",s:"Navigation intérieure marchandises",g:"DC",fj:true}, // 24/11/2026 : annexe 6 (accord du 17/12/2025, étendue le 9/11/2026) — forfait annuel en jours possible pour le personnel sédentaire ; contingent 220 h (droit commun)
   {i:3232,b:null,n:"Agents de direction des organismes du régime général de sécurité sociale",s:"Sécu agents de direction",g:"DC",fj:false},
   {i:3233,b:null,n:"Industrie de la fabrication des ciments",s:"Ciment fabrication",g:"DC",fj:false},
   {i:3235,b:null,n:"Parfumerie sélective",s:"Parfumerie sélective",g:"DC",fj:false},
