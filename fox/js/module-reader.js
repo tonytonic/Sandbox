@@ -538,8 +538,8 @@ class ModuleReaderPro extends ModuleReader {
     const avgExtra   = last.reduce((s, w) => s + w.extra, 0) / last.length;
     const maxTotal   = Math.max(...last.map(w => w.totalHours));
     const violations = {
-      over48    : last.filter(w => w.totalHours >= 48).length,
-      over44avg : last.length >= 12 && avgTotal >= 44,
+      over48    : last.filter(w => w.totalHours > 48).length,
+      over44avg : last.length >= 12 && avgTotal > 44,
       over35    : last.filter(w => w.totalHours > 35).length,
     };
 
