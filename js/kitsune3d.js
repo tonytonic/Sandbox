@@ -14,12 +14,14 @@ import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { mergeVertices } from './vendor/BufferGeometryUtils.js';
+import { atelier, FORMES3D, HAUTEUR } from './kitsune-3d.js';   // 22/12/2026 : Kitsune modélisé en 3D (images/saga3d/kitsune-N.glb)
 
 const LS = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 
 function webglOk(){ try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch(e){ return false; } }
 
 function demarrer(){
+  try { bulleAnimee(); } catch(e) { console.warn('[Kitsune] bulle', e); }
   if (!webglOk()) return;
   const img = document.getElementById('kitsune-svg'), centre = document.getElementById('kitsune-center');
   if (!img || !centre) return;
@@ -30,6 +32,59 @@ function demarrer(){
   try { if (modele) renard3D(img, centre); else renardScene(img, centre, D); }
   catch(e) { console.warn('[Kitsune 3D] renard', e); img.style.opacity = ''; }
 }
+
+/* ════════════════════════════ LA BULLE S'ANIME (22/12/2026) ════════════════════════════
+   Quand le message change vraiment : la bulle rebondit et les mots arrivent un par un pendant que Kitsune parle.
+   Le vrai texte (#kitsune-bubble-text) n'est jamais modifié : on l'efface à l'œil et on joue une copie par-dessus.
+   La bulle suit Kitsune et sa pointe le vise. Mouvement réduit demandé sur le téléphone → rien ne bouge. */
+const BULLE = { el: null, suivre(){}, parler: null, cache(){} };
+function bulleAnimee(){
+  const b = document.getElementById('kitsune-bubble'), tx = document.getElementById('kitsune-bubble-text'); if (!b || !tx) return;
+  const calme = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const st = document.createElement('style');
+  st.textContent = `#kitsune-bubble.k3{transform:translate(calc(-50% + var(--kx,0px)),var(--ky,0px));transform-origin:var(--kq,50%) 100%;transition:opacity .35s}
+#kitsune-bubble.k3:active{transform:translate(calc(-50% + var(--kx,0px)),var(--ky,0px)) scale(.97)}
+#kitsune-bubble.k3 .bubble-tail{left:var(--kq,50%)}
+#kitsune-bubble.k3-cache{opacity:0;pointer-events:none}
+#kitsune-bubble.k3-pop{animation:k3pop .55s cubic-bezier(.3,1.5,.5,1)}
+@keyframes k3pop{0%{scale:.3;opacity:0}55%{scale:1.06;opacity:1}100%{scale:1}}
+#kitsune-bubble.k3-parle #kitsune-bubble-text{opacity:0}
+#kitsune-bubble-mots{position:absolute;inset:0;pointer-events:none;color:#1a0a00;font-weight:600;line-height:1.4;text-align:center}
+#kitsune-bubble-mots i{font-style:normal;display:inline-block;opacity:0;animation:k3mot .28s ease-out forwards}
+@keyframes k3mot{from{opacity:0;transform:translateY(7px) scale(.7)}to{opacity:1;transform:none}}`;
+  document.head.appendChild(st); b.classList.add('k3'); BULLE.el = b;
+  let der = '', quand = -1e9, copie = null, fin = 0;
+  const net = () => { clearTimeout(fin); if (copie) { copie.remove(); copie = null; } b.classList.remove('k3-parle', 'k3-pop'); };
+  function jouer(){
+    const txt = (tx.textContent || '').trim(); if (!txt || txt === der) return;
+    der = txt; const now = performance.now(); net();
+    if (now - quand < 15000) return;                                       // deux messages coup sur coup : le deuxième s'affiche sans animation
+    quand = now; const n = txt.split(/\s+/).length, pas = Math.min(.11, 3.6 / n);
+    if (BULLE.parler) BULLE.parler(Math.min(4.2, n * pas + .5));
+    if (calme) return;
+    copie = tx.cloneNode(true); copie.id = 'kitsune-bubble-mots'; copie.setAttribute('aria-hidden', 'true');
+    copie.querySelectorAll('script').forEach(x => x.remove());
+    let i = 0; const T = document.createTreeWalker(copie, NodeFilter.SHOW_TEXT), L = []; while (T.nextNode()) L.push(T.currentNode);
+    L.forEach(nd => { const f = document.createDocumentFragment(); nd.textContent.split(/(\s+)/).forEach(m => { if (!m) return; if (/^\s+$/.test(m)) return f.append(' ');
+      const e = document.createElement('i'); e.textContent = m; e.style.animationDelay = (.25 + i++ * pas) + 's'; f.append(e); }); nd.replaceWith(f); });
+    const c = getComputedStyle(tx), cb = getComputedStyle(b); copie.style.fontSize = c.fontSize; copie.style.padding = cb.padding; b.appendChild(copie);
+    b.classList.add('k3-parle', 'k3-pop'); fin = setTimeout(net, (.25 + n * pas + .4) * 1000);
+  }
+  new MutationObserver(jouer).observe(tx, { childList: true, characterData: true, subtree: true });
+  BULLE.jouer = jouer; setTimeout(jouer, 900);
+  /* x, haut : tête de Kitsune en pixels d'écran. La bulle reste entière, sous le bandeau du haut. */
+  let L = 0, H = 0, base = 0, mesure = 0, gx = null, gy = 0;
+  BULLE.suivre = (x, haut, d) => {
+    if (calme || document.body.classList.contains('popup-open')) return;
+    if ((mesure -= d) <= 0) { mesure = .5; L = b.offsetWidth; H = b.offsetHeight; base = b.offsetTop; if (!L) return; }
+    const W = innerWidth, cx = Math.max(L / 2 + 8, Math.min(W - L / 2 - 8, x)), t = Math.max(HAUTMIN(), haut - H - 16);
+    if (gx === null) { gx = cx; gy = t; } const k = Math.min(1, d * 5); gx += (cx - gx) * k; gy += (t - gy) * k;
+    b.style.setProperty('--kx', (gx - W / 2).toFixed(1) + 'px'); b.style.setProperty('--ky', (gy - base + Math.sin(performance.now() / 700) * 2.5).toFixed(1) + 'px');
+    b.style.setProperty('--kq', Math.max(22, Math.min(L - 22, x - gx + L / 2)).toFixed(1) + 'px');
+  };
+  BULLE.cache = v => b.classList.toggle('k3-cache', !!v);
+}
+const HAUTMIN = () => { const e = document.getElementById('hud-xp'); return (HAUTMIN.v = HAUTMIN.v && Math.random() > .02 ? HAUTMIN.v : (e ? Math.max(100, e.getBoundingClientRect().bottom + 22) : 120)); };
 
 /* ════════════════════════════ Utilitaires ════════════════════════════ */
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -168,7 +223,7 @@ function decor3D(){
     const cm = U.uCam.value;
     return { x: (.5 + (bx - cm.x) * cm.z / U.uCover.value.x) * 2 - 1, y: (.5 + (by - cm.y) * cm.z / U.uCover.value.y) * 2 - 1, s: s * cm.z }; };
   animerDecor({ scene, hooks, profondeur, ecran, U, src: () => bg.getAttribute('src') });
-  return { scene, hooks, profondeur, ecran, pret: () => pret, U, src: () => bg.getAttribute('src') };
+  return { r, scene, hooks, profondeur, ecran, pret: () => pret, U, src: () => bg.getAttribute('src') };
 }
 
 /* ════════════════════════════ LE DÉCOR S'ANIME ════════════════════════════
@@ -245,7 +300,9 @@ function renardScene(img, centre, D){
   img.style.opacity = '0';
   new MutationObserver(() => { if (img.style.opacity !== '0') img.style.opacity = '0'; }).observe(img, { attributes: true, attributeFilter: ['style'] });
   const urlPalier = p => new URL(p <= 1 ? 'foxplayer.PNG' : `foxplayer-${p}.PNG`, new URL('../images/', location.href)).href;
-  const palierImg = () => { const t = parseInt(img.getAttribute('data-tier') || '0', 10); if (t >= 1) return Math.min(10, t);
+  /* galerie de test de la Sandbox (js/saga-demo.js) : montre une forme au choix, le temps de cet onglet, sans rien enregistrer */
+  const essai = (() => { try { return Math.min(10, parseInt(sessionStorage.getItem('FOX_TEST_FORME') || '0', 10) || 0); } catch(e){ return 0; } })();
+  const palierImg = () => { if (essai) return essai; const t = parseInt(img.getAttribute('data-tier') || '0', 10); if (t >= 1) return Math.min(10, t);
     const m = (img.getAttribute('src') || '').match(/foxplayer-(\d+)/); return m ? +m[1] : 1; };
   const ASP = () => innerHeight / innerWidth;
 
@@ -317,6 +374,40 @@ function renardScene(img, centre, D){
       #include <colorspace_fragment>
       }` });
   const renard = new THREE.Mesh(geo, mat); renard.renderOrder = 5; D.scene.add(renard);
+  /* ── Kitsune modélisé en 3D : rendu à part (transparent), puis posé dans le décor à la place de l'image.
+     L'image reste affichée tant que le modèle n'est pas pretM, s'il manque, ou si le téléphone est trop lent. ── */
+  const G3 = 1.18;                                                  // un peu plus grand que le dessin (qui comptait ses ailes et ses épées dans sa hauteur)
+  const M3 = { a: null, rt: null, mesh: null, k: 0, ang: .35, salut: 0, ko: false, lent: 0, n: 640, etat: {} };
+  const force3 = LS.get('FOX_KITSUNE_3D') === 'force';
+  if (LS.get('FOX_KITSUNE_3D') === '0') M3.ko = true;
+  const U3 = { tex: { value: null }, uBlanc: { value: 0 }, uAlpha: { value: 0 } };
+  const ok3 = p => !M3.ko && M3.etat[p] === 2;
+  const LUM = { 'fox-bg-noel': { c: 0xffe2b8, i: 1.9, k: 0x8fb4ff, j: 1.7, e: .55 }, 'fox-bg-4': { c: 0xffdcae, i: 2, k: 0xffc48a, j: 1.4, e: .58 } }, LUM0 = { c: 0xfff0d8, i: 2, k: 0xffe2b0, j: 1.3, e: .62 };
+  function prepare3(p){                                              // charge le modèle du palier (une seule fois), sans bloquer Fox
+    if (M3.ko || M3.etat[p] || !FORMES3D.includes(p) || (navigator.connection && navigator.connection.saveData && !force3)) return Promise.resolve();
+    M3.etat[p] = 1;
+    return (async () => { try {
+      if (!M3.a) { M3.a = atelier(D.r); M3.rt = new THREE.WebGLRenderTarget(M3.n, M3.n, { type: THREE.HalfFloatType, samples: 4 }); U3.tex.value = M3.rt.texture;
+        const g = new THREE.PlaneGeometry(1, 1); g.translate(0, .5 - M3.a.PIED, 0);
+        M3.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U3, transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: `uniform sampler2D tex; uniform float uBlanc, uAlpha; varying vec2 vUv;
+            vec3 neutre(vec3 c){ float x = min(c.r, min(c.g, c.b)), o = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= o; float p = max(c.r, max(c.g, c.b)); if (p < 0.76) return c;
+              float d = 0.24, n = 1.0 - d * d / (p + d - 0.76); c *= n / p; float g = 1.0 - 1.0 / (0.15 * (p - n) + 1.0); return mix(c, vec3(n), g); }
+            void main(){ vec4 t = texture2D(tex, vUv); if (t.a < 0.004) discard; vec3 c = mix(neutre(max(t.rgb / t.a, 0.0)), vec3(1.0), uBlanc);
+              gl_FragColor = vec4(c, 1.0);
+              #include <colorspace_fragment>
+              gl_FragColor = vec4(gl_FragColor.rgb * t.a * uAlpha, t.a * uAlpha); }` }));
+        M3.mesh.renderOrder = 5; M3.mesh.visible = false; D.scene.add(M3.mesh); }
+      await M3.a.charger(p, new URL(`../images/saga3d/kitsune-${p}.glb`, location.href).href);
+      await M3.a.chauffer(p); M3.etat[p] = 2;
+    } catch(e) { console.warn('[Kitsune 3D] modèle indisponible, image gardée', p, e); M3.etat[p] = 3; } })();
+  }
+  function rendre3(p, q){
+    const R = D.r, a0 = R.getClearAlpha(), c0 = R.getClearColor(new THREE.Color()), n = ((D.src() || '').split('/').pop() || '').replace(/\.[a-z]+(\?.*)?$/i, '').toLowerCase();
+    if (!M3.a.preparer(p, q)) return false;
+    M3.a.eclairer(LUM[n] || LUM0); R.setRenderTarget(M3.rt); R.setClearColor(0x000000, 0); R.clear(); R.render(M3.a.scene, M3.a.cam); R.setRenderTarget(null); R.setClearColor(c0, a0); return true;
+  }
   const ombre = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: haloTex(), color: 0x000000, transparent: true, opacity: .45, depthTest: false, depthWrite: false }));
   ombre.renderOrder = 4; D.scene.add(ombre);
 
@@ -349,8 +440,8 @@ function renardScene(img, centre, D){
 
   let palier = palierImg(), forme = null;
   const montre = f => { forme = f; U.tex.value = f.t; U.uR.value.copy(f.r); U.uCou.value = f.rig.cou; U.uHx.value = f.rig.hx; U.uAile.value = f.rig.ail; U.uSy.value = f.rig.sy; U.uQ.value.set(f.rig.q[0], f.rig.q[1]); };
-  const poser = p => texture(p).then(montre);
-  poser(palier);
+  const poser = p => { texture(p).then(montre); prepare3(p); };
+  texture(palier).then(montre); setTimeout(() => prepare3(palier), 700);                       // Fox s'affiche d'abord, la 3D arrive ensuite
 
   /* Chemins de chaque décor (0..1 dans l'image, de gauche à droite et de haut en bas).
      balade : promenade ; avant : jusqu'au pied de la falaise ; pied → haut : grappin ; apres : jusqu'au château. */
@@ -389,26 +480,20 @@ function renardScene(img, centre, D){
   /* zone cliquable qui suit Kitsune (ouvre la popup Fox comme avant) */
   const zone = document.createElement('div');
   zone.style.cssText = 'position:fixed;z-index:5;cursor:pointer;-webkit-tap-highlight-color:transparent';
-  zone.addEventListener('click', () => { humeur.saut = 1; try { centre.click(); } catch(e){} });
+  zone.addEventListener('click', () => { humeur.saut = 1; M3.salut = 1.6; try { centre.click(); } catch(e){} });
   document.body.appendChild(zone);
   const indice = document.getElementById('kitsune-tap-hint');
   if (indice) { zone.appendChild(indice); indice.style.cssText += ';position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;margin:0'; }
 
   /* Fox réécrit la bulle et l'XP toutes les 5 s même quand rien ne change : on ne réagit qu'à un vrai changement. */
-  const bulle = document.getElementById('kitsune-bubble-text');
-  let derniereBulle = bulle ? (bulle.textContent || '').trim() : '', dernierePause = 0;
-  if (bulle) new MutationObserver(() => { const txt = (bulle.textContent || '').trim();
-      if (!txt || txt === derniereBulle) return; derniereBulle = txt;
-      const now = performance.now(); if (now - dernierePause < 15000) return; dernierePause = now;
-      humeur.parle = Math.min(3, Math.max(1.2, txt.length * .025)); })
-    .observe(bulle, { childList: true, characterData: true, subtree: true });
+  BULLE.parler = sec => { humeur.parle = sec; };
   const hudXp = document.getElementById('hud-xp'), xpDe = () => parseFloat((hudXp.textContent || '').replace(/[^\d.]/g, '')) || 0;
   let dernierXp = hudXp ? xpDe() : 0;
   if (hudXp) new MutationObserver(() => { const x = xpDe(); if (x > dernierXp) humeur.saut = 1; dernierXp = x; }).observe(hudXp, { childList: true, characterData: true, subtree: true });
 
   /* ── évolution (comme un Pokémon) : il s'élève, tourbillonne entre l'ancienne et la nouvelle forme, éclat de lumière ── */
   const evoTxt = document.createElement('div');
-  evoTxt.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);transform:translateX(-50%);z-index:9000;background:rgba(255,255,255,.96);color:#1d1d2b;border:3px solid #2b3a78;border-radius:14px;padding:12px 16px;font:700 15px system-ui,sans-serif;text-align:center;display:none;max-width:84vw;box-shadow:0 8px 30px rgba(0,0,0,.35)';
+  evoTxt.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);z-index:9000;background:rgba(255,255,255,.96);color:#1d1d2b;border:3px solid #2b3a78;border-radius:14px;padding:12px 16px;font:700 15px system-ui,sans-serif;text-align:center;display:none;max-width:84vw;box-shadow:0 8px 30px rgba(0,0,0,.35)';
   const voile = document.createElement('div');
   voile.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 60%,rgba(255,255,255,0) 0,rgba(6,8,24,.75) 70%);opacity:0;transition:opacity .6s';
   const flash = document.createElement('div');
@@ -416,9 +501,10 @@ function renardScene(img, centre, D){
   document.body.append(voile, flash, evoTxt);
   let evo = null;
   async function evoluer(de, a){
-    const [fa, fn] = await Promise.all([texture(de), texture(a)]);
+    const [fa, fn] = await Promise.all([texture(de), texture(a), Promise.race([Promise.all([prepare3(de), prepare3(a)]), new Promise(k => setTimeout(k, 6000))])]);
+    BULLE.cache(true);
     evo = { t: 0, fa, fn, a, lev: 0, tour: 0 }; cible = null; file = []; action = null; corde.visible = crochet.visible = false;
-    voile.style.opacity = '1'; evoTxt.style.display = 'block'; evoTxt.innerHTML = 'Quoi ? <b>Kitsune</b> évolue !';
+    voile.style.opacity = '1'; evoTxt.style.display = 'block'; evoTxt.innerHTML = 'Quoi ? <b>Kitsune</b> évolue\u00a0!';
   }
   const NOMS = FORMES.map(f => f.nom);
   function majEvo(d, centrePx, hPx){
@@ -437,10 +523,11 @@ function renardScene(img, centre, D){
       for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), v = rnd(120, 420); etincelle(centrePx, Math.cos(a) * v, Math.sin(a) * v, i % 3 ? 0xffe08a : 0xffffff, rnd(6, 16), 1.4); }
       evoTxt.innerHTML = `Félicitations ! Kitsune est devenu<br><b style="color:#e8601c">${NOMS[evo.a - 1] || 'Kitsune'}</b> !`; }
     else if (t < 6.8) U.uBlanc.value = Math.max(0, 1 - (t - 5.4) / 1.2);
-    else if (t > 9.5) { U.uBlanc.value = 0; voile.style.opacity = '0'; evoTxt.style.display = 'none'; evo = null; humeur.saut = 1; attente = 2; }
+    else if (t > 9.5) { U.uBlanc.value = 0; voile.style.opacity = '0'; evoTxt.style.display = 'none'; evo = null; humeur.saut = 1; attente = 2; M3.salut = 2; BULLE.cache(false); if (M3.a) M3.a.liberer([palier]); for (const k in M3.etat) if (+k !== palier && M3.etat[k] === 2) delete M3.etat[k]; }
   }
   window.kitsune3dEvoluer = (de, a) => { if (!evo) evoluer(de || Math.max(1, palier - 1), a || palier); };
   function verifierPalier(){
+    if (essai) { if (!verifierPalier.fait) { verifierPalier.fait = 1; if (essai > 1) { palier = essai; poser(essai - 1); setTimeout(() => evoluer(essai - 1, essai), 5000); } } return; }
     if (evo || !img.hasAttribute('data-tier')) return;
     const p = palierImg(), vu = parseInt(LS.get('FOX_3D_PALIER') || '0', 10) || 0;
     if (vu && p > vu) { const de = vu; palier = p; LS.set('FOX_3D_PALIER', String(p)); poser(de); setTimeout(() => evoluer(de, p), 900); return; }
@@ -481,11 +568,11 @@ function renardScene(img, centre, D){
       else { const du = cible.u - pos.u, dv = cible.v - pos.v, L = Math.hypot(du, dv * 1.6);
         if (L < .004) { const c = cible; cible = null;
           if (c.grappin) grappin(c, c.vers, c.grappin === 'monte');
-          else if (c.pause !== undefined) { attente = c.pause; if (c.chateau) { visite = c.pause; humeur.saut = 1; } }
+          else if (c.pause !== undefined) { attente = c.pause; if (c.chateau) { visite = c.pause; humeur.saut = 1; M3.salut = 2.6; } }
           else if (file.length) cible = file.shift();
           else attente = rnd(2, 7); }
         else { const z = D.profondeur(pos.u, pos.v), v = vitesse * (.2 + z * .9) * d;
-          pos.u += du / L * Math.min(v, L); pos.v += dv / L * Math.min(v, L) / 1.6; bouge = true; if (Math.abs(du) > .002) dir = du > 0 ? 1 : -1; } } }
+          pos.u += du / L * Math.min(v, L); pos.v += dv / L * Math.min(v, L) / 1.6; bouge = true; if (Math.abs(du) > .002) dir = du > 0 ? 1 : -1; M3.cap = Math.atan2(du, dv * 1.3); } } }
     marche += ((bouge ? 1 : 0) - marche) * Math.min(1, d * 6);
     ph += d * (grimpe ? 7 : 9) * marche;
     /* sauts */
@@ -525,6 +612,27 @@ function renardScene(img, centre, D){
     const ec = D.ecran(pos.u, pos.v, z);
     const h = base * ec.s, w = h * forme.asp * ASP();
     const lev = evo ? lisse(evo.lev) * .14 : 0;
+    /* Kitsune en 3D : il se tourne vers où il va, montre son dos quand il monte, parle avec la bouche et les mains */
+    { const p = forme.p, pretM = ok3(p); M3.k = evo && evo.t > 1.2 ? (pretM ? 1 : 0) : Math.max(0, Math.min(1, M3.k + (pretM ? d : -d) * 2.5));
+      if (M3.salut > 0) M3.salut -= d;
+      if (pretM) {
+        const parle = humeur.parle > 0 ? Math.min(1, humeur.parle * 4) : 0;
+        let but = grimpe ? Math.PI * .92 * dir : action ? 2.2 * dir : bouge && M3.cap !== undefined ? M3.cap : parle || M3.salut > 0 ? 0 : .32 * dir;
+        if (evo) but = 0;
+        let e = (but - M3.ang) % (2 * Math.PI); if (e > Math.PI) e -= 2 * Math.PI; if (e < -Math.PI) e += 2 * Math.PI; M3.ang += e * Math.min(1, d * 5);
+        const sl = M3.salut > 0 ? Math.min(1, M3.salut * 2.5) * (.85 + .15 * Math.sin(t * 9)) : 0, A = action;
+        const q = { t, ph, marche: grimpe ? .75 : marche, tour: M3.ang + (evo ? evo.tour : 0), parle, vent: grimpe ? .8 : evo ? 1 : .15 + marche * .4, accroupi: saut > 0 ? Math.min(.5, saut * 4) : 0,
+          salut: Math.max(sl, grimpe ? .95 : 0, evo && evo.t > 5.4 && evo.t < 9 ? 1 : 0, parle * (.16 + .14 * Math.sin(t * 3.1))) };
+        if (A && A.monte && A.t < 1.4) q.att = { k: Math.min(1, A.t / 1.4), cote: 'D' };
+        if (!rendre3(p, q)) M3.etat[p] = 3;
+        const c = h * G3 * M3.a.V / (HAUTEUR[p] || 1); M3.mesh.position.set(ec.x, ec.y + saut * 2 + lev, 0); M3.mesh.scale.set(c * ASP(), c, 1);
+        /* trop lent pendant un moment : image plus petite, puis retour au dessin */
+        if (!force3 && !document.hidden) { M3.lent = d > .075 && d < .1 + 1e-6 ? M3.lent + d : Math.max(0, M3.lent - d * .5);
+          if (M3.lent > 4) { M3.lent = 0; if (M3.n > 400) { M3.n = 384; M3.rt.setSize(384, 384); } else { M3.ko = true; console.warn('[Kitsune 3D] téléphone trop lent, image gardée'); } } }
+      }
+      if (M3.mesh) { M3.mesh.visible = pretM && M3.k > 0; U3.uAlpha.value = M3.k; U3.uBlanc.value = U.uBlanc.value; }
+      U.uAlpha.value = 1 - M3.k; renard.visible = M3.k < 1; }
+    if (!evo) BULLE.suivre((ec.x + 1) / 2 * innerWidth, (1 - (ec.y + saut * 2 + h * (ok3(forme.p) ? G3 * 1.05 : 1.04) + 1) / 2) * innerHeight, d);
     renard.position.set(ec.x, ec.y + saut * 2 + lev, 0); renard.scale.set(w, h, 1);
     if (evo && evo.t > 1.2 && evo.t < 5.4) U.uFlip.value = Math.cos(evo.tour) >= 0 ? Math.max(.08, Math.abs(Math.cos(evo.tour))) : -Math.max(.08, Math.abs(Math.cos(evo.tour)));
     else U.uFlip.value += ((dir > 0 ? 1 : -1) - U.uFlip.value) * Math.min(1, d * 8);
@@ -844,7 +952,7 @@ function renard3D(img, centre){
   /* ── Évolution (comme un Pokémon) ── */
   let evo = null;
   const evoTxt = document.createElement('div');
-  evoTxt.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);transform:translateX(-50%);z-index:9000;background:rgba(255,255,255,.96);color:#1d1d2b;border:3px solid #2b3a78;border-radius:14px;padding:12px 16px;font-weight:800;font-size:15px;text-align:center;max-width:86%;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+  evoTxt.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);z-index:9000;background:rgba(255,255,255,.96);color:#1d1d2b;border:3px solid #2b3a78;border-radius:14px;padding:12px 16px;font-weight:800;font-size:15px;text-align:center;max-width:86%;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
   const voile = document.createElement('div');
   voile.style.cssText = 'position:fixed;inset:0;z-index:8999;pointer-events:none;background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,0) 0,rgba(6,8,24,.7) 70%);opacity:0;transition:opacity .6s';
   document.body.append(voile, evoTxt);
@@ -855,7 +963,7 @@ function renard3D(img, centre){
   function evoluer(de, a){
     const ancienne = tenue, nouvelle = fabriquerTenue(a); nouvelle.L.forEach(o => o.visible = false);
     evo = { t: 0, de, a, ancienne, nouvelle };
-    voile.style.opacity = '1'; evoTxt.style.display = 'block'; evoTxt.innerHTML = 'Quoi ? <b>Kitsune</b> évolue !';
+    voile.style.opacity = '1'; evoTxt.style.display = 'block'; evoTxt.innerHTML = 'Quoi ? <b>Kitsune</b> évolue\u00a0!';
   }
   function majEvo(dt){
     if (!evo) return; evo.t += dt; const t = evo.t;
@@ -952,5 +1060,5 @@ function renard3D(img, centre){
     forcer: p => { if (evo) return; palier = p; changerTenue(p); } };
 }
 
-/* démarrage (en fin de fichier : toutes les constantes sont prêtes) */
+/* démarrage (en fin de fichier : toutes les constantes sont pretMes) */
 demarrer();
