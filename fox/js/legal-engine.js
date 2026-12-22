@@ -76,14 +76,14 @@ function _leRegles() {
 }
 
 /* 22/12/2026 : semaines de travail des deux modules.
-   M1 (compteur annuel) enregistre les heures réellement faites : semaine prise telle quelle.
+   M1 (compteur annuel) : durée de base + heures sup - récup - absences saisies.
    M2 (heures mensualisées) n'enregistre que les heures sup jour par jour : la semaine est estimée
    à « seuil de la convention + heures sup de la semaine ». Une semaine présente dans M1 garde M1.
    La semaine en cours n'est comptée qu'à partir du vendredi (comme le module-reader). */
 function _leSemaines(seuil, m1Weeks) {
   const iso = (typeof moduleReader !== 'undefined' && moduleReader._getISOWeek) ? (d => moduleReader._getISOWeek(d)) : null;
   const map = {};
-  (m1Weeks || []).forEach(w => { if (w && w.week) map[w.week] = { week: w.week, total: Number(w.totalHours) || 0, src: 'M1' }; });
+  (m1Weeks || []).forEach(w => { if (w && w.week && !w.sansSaisie) map[w.week] = { week: w.week, total: Number(w.totalHours) || 0, src: 'M1' }; });
   if (iso) {
     const m2 = {};
     try {
@@ -111,7 +111,11 @@ function _leSemaines(seuil, m1Weeks) {
       map[wk] = { week: wk, total: seuil + hs, src: 'M2' };
     });
   }
-  return Object.values(map).sort((a, b) => a.week.localeCompare(b.week));
+  const list = Object.values(map).sort((a, b) => a.week.localeCompare(b.week));
+  // Semaines CONSÉCUTIVES : une semaine sans saisie compte pour la durée de base
+  if (!list.length || !iso || typeof moduleReader._semainesConsecutives !== 'function') return list;
+  return moduleReader._semainesConsecutives(list.map(w => ({ week: w.week, year: w.week.slice(0, 4), extra: 0, recup: 0, absent: 0, totalHours: w.total, src: w.src })))
+    .map(w => ({ week: w.week, total: w.sansSaisie ? seuil : w.totalHours, src: w.src || 'base' }));
 }
 
 /* 22/12/2026 : score de fatigue du module-reader (même barème), mais calculé sur les semaines
@@ -277,7 +281,7 @@ function _analyzeRest(ctx, v, infos, sc) {
 function _analyzeRollingAverage(ctx, v, infos, sc) {
   const sem = ctx.semaines || [];
   const weeks = sem.map(w => w.total);
-  const srcTxt = list => { const s = new Set(list.map(w => w.src)); return s.size > 1 ? 'M1 et M2' : (s.values().next().value || 'M1'); };
+  const srcTxt = list => { const s = new Set(list.map(w => w.src).filter(x => x !== 'base')); return s.size > 1 ? 'M1 et M2' : (s.values().next().value || 'M1'); };
   const estim = list => list.some(w => w.src === 'M2') ? (list.some(w => w.src === 'M1') ? ' ; semaines M2 = ' : ' : ') + _leH(ctx.seuil) + ' + tes heures sup' : '';
   const n = ctx.nMoy;
   if (n && weeks.length >= n) {
