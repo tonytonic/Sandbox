@@ -320,14 +320,9 @@ function _analyzeNightWork(ctx, v, infos, sc) {
 function _analyzeWeekendHoliday(ctx, v, infos, sc) {
   if (ctx.hasSunday) {
     infos.push({ label: 'Travail le dimanche : autorisé seulement dans certains cas (dérogation), avec les contreparties prévues', article: 'L3132-3, L3132-12' });
-    sc.push(foxFindScenario(22));
-    if (ctx.hasSaturday) sc.push(foxFindScenario(23));
-  } else if (ctx.hasSaturday) {
-    sc.push(foxFindScenario(21));
   }
   if (ctx.hasHoliday) {
     infos.push({ label: 'Jour férié travaillé : majoré seulement si ta convention le prévoit (sauf le 1er mai : +100 %)', article: 'L3133-6' });
-    sc.push(foxFindScenario(24));
   }
 }
 
