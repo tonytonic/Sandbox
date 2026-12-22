@@ -938,6 +938,7 @@ body {
 <script src="js/leagues.js"></script>
 <script src="js/badges.js"></script>
 <script src="js/scenarios-fox-data.js"></script>
+<script src="js/legal-engine.js"></script><!-- 22/12/2026 : moteur de l'onglet Analyse (limites de la convention, 12 dernières semaines, contingent officiel) -->
 <script src="js/data-bridge.js"></script>
 <script src="js/snapshot-system.js"></script>
 <script src="js/export-rtf.js"></script>
@@ -6341,7 +6342,7 @@ function runAnalyse() {
     const ot = Math.max(0, gs.weeklyHours - 35);
     const viol = [];
     if (gs.weeklyHours > 48) viol.push({ label:'Semaine > 48h', article:'L3121-20' });
-    if (gs.weeklyHours > 44) viol.push({ label:'Semaine > 44h', article:'L3121-22' });
+    // 22/12/2026 : la limite de 44 h est une moyenne sur 12 semaines (L3121-22), pas une limite par semaine
     gs.dailyHours.forEach(function(h,i) { if (h > 10) viol.push({ label:'Journée > 10h (jour '+(i+1)+')', article:'L3121-18' }); });
     const score = Math.min(100, Math.round(ot * 8 + viol.length * 15));
     result = {
@@ -6375,9 +6376,10 @@ function runAnalyse() {
        <div style="background:${_scColor};width:${_sc}%;height:5px;border-radius:4px;"></div>
      </div>
      <div style="font-size:0.82rem;color:#aaa;line-height:1.6;">${result.summary||''}</div>
+     ${(result.infos&&result.infos.length)?'<div style="margin-top:8px;font-size:0.78rem;color:#bbb;line-height:1.55;">'+result.infos.map(i=>'\u2139\uFE0F '+i.label+(i.article?' <small style="opacity:0.5">art. '+i.article+'</small>':'')).join('<br>')+'</div>':''}
      <div style="margin-top:10px;padding:8px 10px;background:rgba(255,255,255,0.03);border-radius:7px;font-size:0.7rem;color:#555;line-height:1.6;">
        <strong style="color:#444;">Comment lire ce score ?</strong><br>
-       0–24 : aucune alerte · 25–49 : vigilance · 50–74 : charge élevée · 75–100 : violations détectées
+       0–24 : aucune alerte · 25–49 : vigilance · 50–74 : charge élevée · 75–100 : limites dépassées
      </div>`;
   document.getElementById('analyse-violations').innerHTML =
     !(result.violations?.length)
@@ -9685,7 +9687,7 @@ const GLOSSAIRE_BASE = [
   {
     art: 'Sc. #4',
     titre: 'Semaine 48h',
-    def: '48h est le maximum absolu. Ne peut être dépassé.',
+    def: '48 h est le maximum sur une semaine (L3121-20). Au-delà, seulement avec une autorisation exceptionnelle de l\'inspection du travail, jusqu\'à 60 h (L3121-21).',
     ex: '🚨 Plafond Légal 🔴 Limite légale — 🚨 Limite absolue',
     mots: ["scenario", "limite légale", "élevé", "limite"],
     liens: []
@@ -10477,7 +10479,7 @@ const GLOSSAIRE_BASE = [
   {
     art: 'Sc. #103',
     titre: 'Visite reprise maladie',
-    def: 'Obligatoire après arrêt >30 jours ou AT/MP.',
+    def: 'Obligatoire après 60 jours d\'arrêt maladie, 30 jours d\'accident du travail, une maladie professionnelle ou un congé maternité (R4624-31).',
     ex: '🏥 Visite Reprise 💚 Santé — ✅ Visite reprise obligatoire',
     mots: ["scenario", "santé", "aucun", "sante"],
     liens: []
