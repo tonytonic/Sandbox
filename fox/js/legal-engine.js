@@ -54,7 +54,7 @@ function foxScenarioEngine(gameState) {
 // ═══════════════════════════════════════════════════════════════
 //  FOX SCENARIO ENGINE — VERSION EXPERTE (réécrite le 22/12/2026)
 //  Analyse d'une semaine saisie dans l'onglet Analyse, replacée dans
-//  le contexte des modules (12 dernières semaines de M1, contingent officiel).
+//  le contexte des modules (12 dernières semaines de M1 et M2, contingent officiel M1 ou M2).
 //  Toutes les limites viennent de la convention choisie (ccn/conventions-collectives.js) :
 //  seuil des heures sup, majorations, contingent, durée maximale (IDCC 3239 compris).
 //  Ce qui est autorisé (dimanche, contingent dépassé avec repos dû, travail de nuit)
@@ -73,6 +73,71 @@ function _leRegles() {
     }
   } catch (_) {}
   return { seuil: 35, taux1: 25, palier1: 8, taux_inter: null, palier_inter: 0, taux2: 50, contingent: 220, maxHebdo: 48 };
+}
+
+/* 22/12/2026 : semaines de travail des deux modules.
+   M1 (compteur annuel) enregistre les heures réellement faites : semaine prise telle quelle.
+   M2 (heures mensualisées) n'enregistre que les heures sup jour par jour : la semaine est estimée
+   à « seuil de la convention + heures sup de la semaine ». Une semaine présente dans M1 garde M1.
+   La semaine en cours n'est comptée qu'à partir du vendredi (comme le module-reader). */
+function _leSemaines(seuil, m1Weeks) {
+  const iso = (typeof moduleReader !== 'undefined' && moduleReader._getISOWeek) ? (d => moduleReader._getISOWeek(d)) : null;
+  const map = {};
+  (m1Weeks || []).forEach(w => { if (w && w.week) map[w.week] = { week: w.week, total: Number(w.totalHours) || 0, src: 'M1' }; });
+  if (iso) {
+    const m2 = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i), m = k && k.match(/^CA_HS_TRACKER_V1_DATA_(\d{4})$/);
+        if (!m) continue;
+        const yd = JSON.parse(localStorage.getItem(k) || '{}');
+        Object.entries(yd).forEach(([mk, mo]) => {
+          if (!/^\d{4}-\d{2}$/.test(mk) || !mo || !mo.days) return;
+          const [y, mm] = mk.split('-').map(Number);
+          Object.entries(mo.days).forEach(([d, h]) => {
+            const hs = parseFloat(h) || 0, dd = parseInt(d, 10);
+            if (hs <= 0 || !dd) return;
+            const key = iso(y + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0'));
+            m2[key] = (m2[key] || 0) + hs;
+          });
+        });
+      }
+    } catch (_) {}
+    const now = new Date(), dow = now.getDay();
+    const cur = iso(now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0'));
+    Object.entries(m2).forEach(([wk, hs]) => {
+      if (map[wk]) return;
+      if (wk === cur && dow >= 1 && dow <= 4) return;
+      map[wk] = { week: wk, total: seuil + hs, src: 'M2' };
+    });
+  }
+  return Object.values(map).sort((a, b) => a.week.localeCompare(b.week));
+}
+
+/* 22/12/2026 : score de fatigue du module-reader (même barème), mais calculé sur les semaines
+   des deux modules (M1 + M2) au lieu des seules semaines de M1. */
+function _leFatigue(semaines, seuil) {
+  const l = semaines.slice(-12).map(w => w.total);
+  if (!l.length) return { score: 0, level: 'sain' };
+  const avg = l.reduce((a, b) => a + b, 0) / l.length;
+  let score = Math.min(25, Math.max(0, avg - 35) * 3);
+  score += Math.min(20, l.filter(t => t > 48).length * 6);
+  if (l.length >= 4) {
+    const half = Math.floor(l.length / 2), m = a => a.reduce((x, y) => x + y, 0) / a.length;
+    if (m(l.slice(half)) > m(l.slice(0, half)) + 2) score += 8;
+  }
+  if (l.length >= 12 && avg > 44) score += 12;
+  try {
+    const cum = (typeof moduleReader !== 'undefined' && moduleReader.getCumulatedHours) ? moduleReader.getCumulatedHours() : null;
+    if (cum) {
+      score += Math.min(12, Object.values(cum.perYear || {}).filter(y => (y.net || 0) > 100).length * 6);
+      if (cum.totalAbsent > 30) score += 5;
+      if ((cum.years || []).length >= 3) score += 3;
+      if ((cum.years || []).length >= 5) score += 4;
+    }
+  } catch (_) {}
+  const f = Math.min(100, Math.round(score));
+  return { score: f, level: f < 20 ? 'sain' : f < 40 ? 'vigilance' : f < 60 ? 'risque' : f < 80 ? 'danger' : 'critique' };
 }
 
 const _leH = h => (typeof _fmtH === 'function') ? _fmtH(h) : (Math.round(h * 100) / 100 + ' h');
@@ -128,16 +193,25 @@ function _buildContext(gs) {
   const nMoy = c3239 ? (Number(r.maxMoyenneSemaines) || 0) : 12;
   let rolling = { avgTotal: 0, violations: { over48: 0 }, trend: 'stable', weeks: [], weeksAnalyzed: 0 };
   try { if (mr && mr.getRollingAnalysis) rolling = mr.getRollingAnalysis(Math.max(12, nMoy)); } catch (_) {}
-  let burnout = { score: 0, level: 'sain' };
-  try { if (mr && mr.getBurnoutScore) burnout = mr.getBurnoutScore(); } catch (_) {}
   // Contingent : total officiel du module (M1 ou M2), comme partout dans Fox
   let annee = null, off = null;
   try { annee = window.hsAnneeActive ? hsAnneeActive() : (localStorage.getItem('ACTIVE_YEAR_SUFFIX') || String(new Date().getFullYear())); } catch (_) {}
   try { off = (annee && typeof window.hsOfficiel === 'function') ? window.hsOfficiel(annee) : null; } catch (_) {}
   const dh = (gs.dailyHours || []).map(h => Number(h) || 0);
   const weekly = Number(gs.weeklyHours || gs.totalWeeklyHours || dh.reduce((a, b) => a + b, 0)) || 0;
+  const seuilN = Number(r.seuil) || 35;
+  const semaines = _leSemaines(seuilN, rolling.weeks);
+  // Tendance sur les 12 dernières semaines des deux modules
+  let trend = 'stable';
+  const l12 = semaines.slice(-12).map(w => w.total);
+  if (l12.length >= 6) {
+    const half = Math.floor(l12.length / 2), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const a = mean(l12.slice(0, half)), b = mean(l12.slice(half));
+    trend = b > a + 2 ? 'hausse' : b < a - 2 ? 'baisse' : 'stable';
+  }
+  const burnout = _leFatigue(semaines, seuilN);
   return {
-    regles: r, c3239,
+    regles: r, c3239, semaines,
     idcc: (() => { try { return localStorage.getItem('CCN_IDCC') || ''; } catch (_) { return ''; } })(),
     seuil: Number(r.seuil) || 35,
     maxSem: c3239 ? (Number(r.maxHebdo) || 48) : 48,
@@ -153,7 +227,7 @@ function _buildContext(gs) {
     hasHoliday: !!gs.hasHolidayWork,
     joursTravailles: dh.filter(h => h > 0).length,
     annee, hsAnnee: off ? Number(off.total) || 0 : null, hsSource: off ? off.source : null,
-    rolling, trend: rolling.trend || 'stable',
+    rolling, trend,
     burnoutScore: Number(burnout.score) || 0, burnoutLevel: burnout.level || 'sain',
   };
 }
@@ -201,22 +275,25 @@ function _analyzeRest(ctx, v, infos, sc) {
 
 // ─── Moyenne sur plusieurs semaines (données de M1) ───────────────
 function _analyzeRollingAverage(ctx, v, infos, sc) {
-  const weeks = (ctx.rolling.weeks || []).map(w => Number(w.totalHours) || 0);
+  const sem = ctx.semaines || [];
+  const weeks = sem.map(w => w.total);
+  const srcTxt = list => { const s = new Set(list.map(w => w.src)); return s.size > 1 ? 'M1 et M2' : (s.values().next().value || 'M1'); };
+  const estim = list => list.some(w => w.src === 'M2') ? (list.some(w => w.src === 'M1') ? ' ; semaines M2 = ' : ' : ') + _leH(ctx.seuil) + ' + tes heures sup' : '';
   const n = ctx.nMoy;
   if (n && weeks.length >= n) {
-    const last = weeks.slice(-n), avg = last.reduce((a, b) => a + b, 0) / n;
+    const lastW = sem.slice(-n), avg = lastW.reduce((a, w) => a + w.total, 0) / n;
     if (avg > ctx.maxMoy) {
-      v.push({ code: 'V02', label: `Moyenne de ${_leH(avg)} sur tes ${n} dernières semaines : plus que ${_leH(ctx.maxMoy)}`, severity: 'élevé',
+      v.push({ code: 'V02', label: `Moyenne de ${_leH(avg)} sur tes ${n} dernières semaines (${srcTxt(lastW)}${estim(lastW)}) : plus que ${_leH(ctx.maxMoy)}`, severity: 'élevé',
                article: ctx.c3239 ? 'CCN 3239' : 'L3121-22', value: avg });
     }
   }
   if (!ctx.maxSemEnMoyenne) {
-    const over = weeks.slice(-12).filter(t => t > ctx.maxSem).length;
-    if (over > 0) v.push({ code: 'V01b', label: `${over} semaine${over > 1 ? 's' : ''} au-dessus de ${_leH(ctx.maxSem)} sur les 12 dernières (M1)`, severity: 'élevé',
+    const l12 = sem.slice(-12), overW = l12.filter(w => w.total > ctx.maxSem), over = overW.length;
+    if (over > 0) v.push({ code: 'V01b', label: `${over} semaine${over > 1 ? 's' : ''} au-dessus de ${_leH(ctx.maxSem)} sur les 12 dernières (${srcTxt(overW)}${estim(overW)})`, severity: 'élevé',
                            article: ctx.c3239 ? 'CCN 3239' : 'L3121-20', value: over });
   }
-  if (ctx.trend === 'hausse' && (ctx.rolling.weeksAnalyzed || 0) >= 6) {
-    infos.push({ label: 'Tes heures augmentent depuis quelques semaines (M1)', article: '' });
+  if (ctx.trend === 'hausse') {
+    infos.push({ label: `Tes heures augmentent depuis quelques semaines (${srcTxt(sem.slice(-12))})`, article: '' });
   }
 }
 
@@ -262,7 +339,7 @@ function _analyzeContingent(ctx, v, infos, sc) {
 // ─── Fatigue (score calculé sur les 12 dernières semaines de M1) ──
 function _analyzeBurnout(ctx, v, infos, sc) {
   if (ctx.burnoutScore < 40) return;
-  infos.push({ label: `Signal de fatigue : ${ctx.burnoutScore}/100 sur tes dernières semaines`, article: '' });
+  infos.push({ label: `Signal de fatigue : ${ctx.burnoutScore}/100 sur tes dernières semaines (M1 et M2)`, article: '' });
   if (ctx.burnoutScore >= 80) { sc.push(foxFindScenario(401)); sc.push(foxFindScenario(556)); }
   else if (ctx.burnoutScore >= 60) { sc.push(foxFindScenario(401)); sc.push(foxFindScenario(406)); }
   else { sc.push(foxFindScenario(402)); }
