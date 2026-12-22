@@ -65,12 +65,10 @@
 
   /* Variété : chaque élément tourne à son propre rythme (13 rencontres, 11 soirées, 7 démarches, 5 ciels…),
      donc deux semaines de suite ne se ressemblent jamais, et l'ensemble met des années à se répéter. */
-  var T_SOIR=['Le feu de camp','La partie de pêche','La nuit des mille étoiles','Le lâcher de lanternes','La source chaude','Le cerf-volant','Le petit concert','Le jardin de Kitsune','Le voyage des montgolfières','Le jour des bulles','Le goûter du héros'];
-  var T_CHEMIN=['La danse des papillons','Le vol des grandes oies','La baleine du ciel','Le passage de la comète','Les carpes volantes','Le petit feu follet','Le coffre du chemin','Le dragon de lumière','Le tourbillon','Le nuage grognon','Sous l’arc-en-ciel','Le champignon géant','Le portail secret'];
-  var T_PAUSE=['Cap sur le château','La grande pause','Loin du bruit','Le repos du guerrier','La clé sous le tapis','Le temps retrouvé','Rien d’urgent'];
-  var ESPECES=['Ombre de fatigue','Spectre du réveil','Dragon de brume','Golem des dossiers','Araignée des heures','Hibou de minuit','Hydre des plannings'];
-  var T_COMBAT=['L’Ombre de fatigue','Le Spectre du réveil','Le Dragon de brume','Le Golem des dossiers','L’Araignée des heures','Le Hibou de minuit','L’Hydre des plannings'];
-  var T_BOSS=['L’Ombre se déchaîne','Le Spectre ne dort jamais','La colère du Dragon','Le Golem se réveille','La toile de l’Araignée','La nuit du Hibou','Les trois têtes de l’Hydre'];
+  /* Les 52 histoires (js/saga-recits.js), dans l'ordre des semaines de l'année */
+  var T_RECITS=['L’horloge têtue','Le bonhomme de neige frileux','La grande descente','Le bal sur la glace','La crêpe et la lune','Le livre qui chuchote','Une lettre pour la lune','La veilleuse de l’ours','Le masque d’or','La clé rouillée','Le rhume du dragon','Le printemps en retard','L’œuf mystérieux','Le poisson farceur','Le phare éteint','Le train des nuages','Le labyrinthe vert','Le muguet géant','Le robot rouillé','Le colis de la tortue','Tempête dans une théière','Le cerf-volant trop grand','L’abeille et la ville','La carte au trésor','Le concert de l’étang','La rivière sauvage','Le fantôme peureux','Le bouquet final','La baleine volante','La nuit sous la tente','Le puits aux étoiles','L’étoile filante','Le volcan ronfleur','Le marchand de sable','Le tableau vivant','L’école des monstres','L’échiquier géant','Le moulin sans vent','Le vieux chêne','Le grand parapluie','L’épave endormie','Les citrouilles en cavale','Le manoir aux mille portes','Le bal des fantômes','Le voleur de couleurs','Le grand tournoi','Le reflet farceur','La soupe impossible','L’araignée qui tricotait','La boîte à musique','L’atelier des jouets','Le traîneau en panne'];
+  /* Un boss par limite, et seulement si elle est dépassée */
+  var T_BOSS={repos:'L’Ombre de fatigue',semaine:'Le Golem des dossiers',jour:'Le Spectre du réveil',moyenne:'L’Hydre des plannings',contingent:'Le Gardien du contingent',zenji:'Zenji, le grand chef'};   /* zenji : plusieurs limites la même semaine */
   var CIELS={'fox-bg':['clair','aurore','brume','nuit','tempete'],'fox-bg-2':['clair','pluie','couchant','nuit','brume'],'fox-bg-3':['clair','couchant','orage','nuit','pluie'],'fox-bg-4':['clair','orage','brume','nuit','pluie'],'fox-bg-noel':['clair','aurore','tempete','nuit','brume']};
   var DATES={'01-01':'an','01-06':'rois','02-02':'crepes','02-14':'amour','03-20':'printemps','04-01':'avril','05-01':'muguet','06-21':'musique','07-14':'national','08-12':'etoiles','10-31':'halloween','12-25':'noel'};
   function paques(y){var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return y+'-'+p2(Math.floor(n/31))+'-'+p2(n%31+1);}
@@ -115,7 +113,7 @@
     var dec={};Object.keys(tot).forEach(function(y){var o=null;try{o=root.hsOfficiel&&!FAUX?root.hsOfficiel(y):null;}catch(x){}dec[y]=o&&o.total>tot[y]?o.total-tot[y]:0;});
     /* XP : le total de Fox moins ce qui a été gagné après chaque semaine */
     var an={},somme=0;W.forEach(function(e){var a=an[e.ex]||0,g=Math.min(e.xpH,Math.max(0,450-a));an[e.ex]=a+g;e.xp=Math.floor(g*100);somme+=e.xp;});
-    var xp=Math.max(0,Math.max(num(get('rpg_xp')),somme)-somme),energie=100,combats=0,saisonC=0;
+    var xp=Math.max(0,Math.max(num(get('rpg_xp')),somme)-somme),energie=100;
     W.forEach(function(e,i){
       e.xpAvant=xp;xp+=e.xp;e.xpApres=xp;e.nivAvant=niveau(e.xpAvant);e.nivApres=niveau(xp);
       e.formeAvant=forme(e.nivAvant.n);e.forme=forme(e.nivApres.n);e.evolution=e.forme>e.formeAvant;
@@ -145,11 +143,14 @@
       energie=Math.min(100,bas+rep);e.energieBasse=bas;e.energie=energie;
       e.victoire=!(e.type==='boss'&&e.offs===0);
       e.decor=decor(plus(e.cle,3));var si=semaineISO(plus(e.cle,3));e.numero=si.n;e.saison=si.an;
-      var n=Math.round(dat(e.cle).getTime()/6048e5),fight=e.type==='boss'||e.type==='combat'||e.type==='contingent',v=e.v={n:n,rencontre:n%13,repos:n%11,allure:n%7,ciel:CIELS[e.decor][n%5],niveau:n%5,fete:feteDe(e.jours),espece:0,fin:0};
-      if(fight){if(e.saison!==saisonC){saisonC=e.saison;combats=e.saison*3;}combats++;v.espece=e.type==='contingent'?3:combats%7;v.fin=combats%7===3&&e.type==='contingent'?4:(combats*3+1)%7;v.coup=combats*2+n;}
-      e.theme=e.type==='boss'||(e.aVerifier&&e.type==='combat')?L[0].t:e.type;
-      e.monstre=e.type==='contingent'?'Gardien du contingent':ESPECES[v.espece];
-      e.titre=e.type==='conges'?T_PAUSE[n%7]:e.type==='calme'?T_SOIR[v.repos]:e.type==='pieces'?T_CHEMIN[v.rencontre]:e.type==='contingent'?'Le Gardien du contingent':e.type==='boss'?T_BOSS[v.espece]:T_COMBAT[v.espece];
+      var n=Math.round(dat(e.cle).getTime()/6048e5),v=e.v={n:n,rencontre:n%13,repos:0,allure:0,ciel:CIELS[e.decor][n%5],niveau:n%5,fete:feteDe(e.jours),espece:0,fin:0};
+      v.coup=n;v.fin=n%7;
+      e.recit=(e.numero-1)%52;
+      e.boss=null;if(e.type==='boss')['repos','semaine','jour','moyenne'].some(function(k){return L.some(function(l){return l.t===k;})?(e.boss=k,true):false;});else if(e.type==='contingent')e.boss='contingent';
+      e.nLimites=L.length+(e.franchi?1:0);if(e.boss&&e.boss!=='repos'&&e.nLimites>1)e.boss='zenji';
+      e.jourMax=r2(Math.max.apply(null,e.jours.map(function(j){return j.groupe?0:j.h;})));var jm=Math.round((e.jourMax-Math.floor(e.jourMax))*60);e.jourMax=Math.floor(e.jourMax)+' h'+(jm?' '+p2(jm):'');
+      e.theme=e.boss||e.type;
+      e.titre=e.boss?T_BOSS[e.boss]:T_RECITS[e.recit];
       e.src=Object.keys(e.src).join(' et ');e.ds=ds;e.seuil=R.seuil;e.maxSem=maxSem;e.maxEnMoy=maxEnMoy;e.c3239=c3239;
       /* pas de saisie récente : l'appli n'est plus remplie, on ne raconte rien */
       e.vide=!e.saisies&&!e.conges;
@@ -195,6 +196,6 @@
     var L={semaine:'plus de '+h(e.maxSem)+' dans la semaine',jour:'une journée à plus de 10 h',moyenne:'moyenne trop haute',repos:'aucun jour de repos'};
     return h(e.hs)+' sup'+(e.limites.length?', '+L[e.limites[0].t]:e.franchi?', contingent dépassé':'');
   }
-  root.Saga={exemple:exemple,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
+  root.Saga={T_RECITS:T_RECITS,exemple:exemple,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.Saga;
 })(typeof window!=='undefined'?window:globalThis);

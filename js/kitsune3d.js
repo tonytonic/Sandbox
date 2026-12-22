@@ -49,7 +49,7 @@ function bulleAnimee(){
 #kitsune-bubble.k3-pop{animation:k3pop .55s cubic-bezier(.3,1.5,.5,1)}
 @keyframes k3pop{0%{scale:.3;opacity:0}55%{scale:1.06;opacity:1}100%{scale:1}}
 #kitsune-bubble.k3-parle #kitsune-bubble-text{opacity:0}
-#kitsune-bubble-mots{position:absolute;inset:0;pointer-events:none;color:#1a0a00;font-weight:600;line-height:1.4;text-align:center}
+#kitsune-bubble-mots{position:absolute;inset:0 -4px;pointer-events:none;color:#1a0a00;font-weight:600;line-height:1.4;text-align:center}
 #kitsune-bubble-mots i{font-style:normal;display:inline-block;opacity:0;animation:k3mot .28s ease-out forwards}
 @keyframes k3mot{from{opacity:0;transform:translateY(7px) scale(.7)}to{opacity:1;transform:none}}`;
   document.head.appendChild(st); b.classList.add('k3'); BULLE.el = b;
@@ -382,7 +382,7 @@ function renardScene(img, centre, D){
   if (LS.get('FOX_KITSUNE_3D') === '0') M3.ko = true;
   const U3 = { tex: { value: null }, uBlanc: { value: 0 }, uAlpha: { value: 0 } };
   const ok3 = p => !M3.ko && M3.etat[p] === 2;
-  const LUM = { 'fox-bg-noel': { c: 0xffe2b8, i: 1.9, k: 0x8fb4ff, j: 1.7, e: .55 }, 'fox-bg-4': { c: 0xffdcae, i: 2, k: 0xffc48a, j: 1.4, e: .58 } }, LUM0 = { c: 0xfff0d8, i: 2, k: 0xffe2b0, j: 1.3, e: .62 };
+  const LUM = { 'fox-bg-noel': { c: 0xffe2b8, i: 1.9, k: 0x8fb4ff, j: 1.0, e: .55 }, 'fox-bg-4': { c: 0xffdcae, i: 2, k: 0xffc48a, j: 1.4, e: .58 } }, LUM0 = { c: 0xfff0d8, i: 2, k: 0xffe2b0, j: 1.3, e: .62 };
   function prepare3(p){                                              // charge le modèle du palier (une seule fois), sans bloquer Fox
     if (M3.ko || M3.etat[p] || !FORMES3D.includes(p) || (navigator.connection && navigator.connection.saveData && !force3)) return Promise.resolve();
     M3.etat[p] = 1;
@@ -572,7 +572,7 @@ function renardScene(img, centre, D){
           else if (file.length) cible = file.shift();
           else attente = rnd(2, 7); }
         else { const z = D.profondeur(pos.u, pos.v), v = vitesse * (.2 + z * .9) * d;
-          pos.u += du / L * Math.min(v, L); pos.v += dv / L * Math.min(v, L) / 1.6; bouge = true; if (Math.abs(du) > .002) dir = du > 0 ? 1 : -1; M3.cap = Math.atan2(du, dv * 1.3); } } }
+          pos.u += du / L * Math.min(v, L); pos.v += dv / L * Math.min(v, L) / 1.6; bouge = true; if (Math.abs(du) > .002) dir = du > 0 ? 1 : -1; M3.cap = dv < -.35 * L ? (du >= 0 ? 1 : -1) * (Math.PI - Math.min(.75, Math.abs(du) / L * 1.1) ) : Math.max(-.8, Math.min(.8, 1.1 * du / L)) || .3 * dir; } } }
     marche += ((bouge ? 1 : 0) - marche) * Math.min(1, d * 6);
     ph += d * (grimpe ? 7 : 9) * marche;
     /* sauts */
@@ -612,16 +612,16 @@ function renardScene(img, centre, D){
     const ec = D.ecran(pos.u, pos.v, z);
     const h = base * ec.s, w = h * forme.asp * ASP();
     const lev = evo ? lisse(evo.lev) * .14 : 0;
-    /* Kitsune en 3D : il se tourne vers où il va, montre son dos quand il monte, parle avec la bouche et les mains */
+    /* Kitsune en 3D : il se tourne vers où il va, mais reste tourné vers toi ; quand il s'éloigne sur le chemin, on le voit de dos, la cape au vent), parle avec la bouche et les mains */
     { const p = forme.p, pretM = ok3(p); M3.k = evo && evo.t > 1.2 ? (pretM ? 1 : 0) : Math.max(0, Math.min(1, M3.k + (pretM ? d : -d) * 2.5));
       if (M3.salut > 0) M3.salut -= d;
       if (pretM) {
         const parle = humeur.parle > 0 ? Math.min(1, humeur.parle * 4) : 0;
-        let but = grimpe ? Math.PI * .92 * dir : action ? 2.2 * dir : bouge && M3.cap !== undefined ? M3.cap : parle || M3.salut > 0 ? 0 : .32 * dir;
+        let but = grimpe ? .55 * dir : action ? .8 * dir : bouge && M3.cap !== undefined ? M3.cap : parle || M3.salut > 0 ? 0 : .32 * dir;
         if (evo) but = 0;
         let e = (but - M3.ang) % (2 * Math.PI); if (e > Math.PI) e -= 2 * Math.PI; if (e < -Math.PI) e += 2 * Math.PI; M3.ang += e * Math.min(1, d * 5);
         const sl = M3.salut > 0 ? Math.min(1, M3.salut * 2.5) * (.85 + .15 * Math.sin(t * 9)) : 0, A = action;
-        const q = { t, ph, marche: grimpe ? .75 : marche, tour: M3.ang + (evo ? evo.tour : 0), parle, vent: grimpe ? .8 : evo ? 1 : .15 + marche * .4, accroupi: saut > 0 ? Math.min(.5, saut * 4) : 0,
+        const q = { t, ph, marche: grimpe ? .75 : marche, tour: M3.ang + (evo ? evo.tour : 0), parle, vent: grimpe ? 1.1 : evo ? 1.2 : .3 + marche * .7, accroupi: saut > 0 ? Math.min(.5, saut * 4) : 0,
           salut: Math.max(sl, grimpe ? .95 : 0, evo && evo.t > 5.4 && evo.t < 9 ? 1 : 0, parle * (.16 + .14 * Math.sin(t * 3.1))) };
         if (A && A.monte && A.t < 1.4) q.att = { k: Math.min(1, A.t / 1.4), cote: 'D' };
         if (!rendre3(p, q)) M3.etat[p] = 3;
