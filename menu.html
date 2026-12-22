@@ -1725,6 +1725,15 @@ try{var _eco=sessionStorage.getItem('ecoBack')==='1';sessionStorage.removeItem('
       <div style="color:rgba(255,255,255,0.6);font-size:11.5px;line-height:1.4;margin-bottom:14px;">Reprise dans tous les modules. GrillePaye s'ouvre directement dessus.</div>
       <div id="qsChoiceTitle" style="color:#fff;font-size:13px;font-weight:700;margin-bottom:8px;">Où saisis-tu tes heures ?</div>
       <div id="qsOpts" style="display:grid;grid-template-columns:1fr;gap:8px;"></div>
+      <!-- 22/12/2026 : La Saga de Kitsune (js/saga-annonce.js) : activer ou couper les annonces, ouvrir le jeu -->
+      <div style="color:#fff;font-size:13px;font-weight:700;margin:14px 0 6px;">La Saga de Kitsune</div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;">
+        <button type="button" class="qs-opt" id="sagaOpt" aria-pressed="false" onclick="sagaReglage(true)">🎬 Annonces</button>
+        <button type="button" class="qs-opt" onclick="location.href='fox/saga.html'">▶ Les épisodes</button>
+      </div>
+      <div style="color:rgba(255,255,255,0.6);font-size:11.5px;line-height:1.4;margin-top:6px;">Un petit film par semaine terminée, à partir du compteur annuel ou des heures mensualisées. Tes heures ne sont jamais modifiées.</div>
+      <!-- SANDBOX uniquement -->
+      <button type="button" class="qs-opt" style="width:100%;margin-top:8px;border-color:#7be0a0" onclick="location.href='fox/saga.html?demo'">🧪 Test Sandbox : toutes les vidéos</button>
     </div>
   </div>
   <script>
@@ -5312,6 +5321,10 @@ function hasConsent(){
   if(!imgs.length)return go();setTimeout(go,250);var n=imgs.length;imgs.forEach(function(i){var f=function(){if(--n<=0)go();};i.addEventListener('load',f);i.addEventListener('error',f);});}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',montrer);else montrer();})();</script>
 <script src="js/diagnostic.js"></script>
+<!-- 22/12/2026 : La Saga de Kitsune, annonce d'un nouvel épisode (facultatif) -->
+<script src="js/hs-officiel.js"></script>
+<script src="js/saga-donnees.js"></script>
+<script src="js/saga-annonce.js"></script>
 <script>
 /* ══ MENU À TROIS VUES (08/11/2026) — cahier des charges « Menu à trois vues » ══════════
    • MENU_VUE (localStorage) = 'tout' | 'calc' | 'droit'. Vue Tout = le menu d'avant, inchangé.
