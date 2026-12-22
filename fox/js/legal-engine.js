@@ -205,6 +205,14 @@ function _buildContext(gs) {
   const weekly = Number(gs.weeklyHours || gs.totalWeeklyHours || dh.reduce((a, b) => a + b, 0)) || 0;
   const seuilN = Number(r.seuil) || 35;
   const semaines = _leSemaines(seuilN, rolling.weeks);
+  // La semaine analysée (réelle ou simulée) remplace la même semaine dans l'historique : elle compte une fois
+  let cleSem = '';
+  if (gs.semaine && mr && mr._getISOWeek) {
+    cleSem = mr._getISOWeek(gs.semaine);
+    const k = semaines.findIndex(w => w.week === cleSem);
+    if (k >= 0) semaines[k] = Object.assign({}, semaines[k], { total: weekly });
+    else if (semaines.length && cleSem > semaines[semaines.length - 1].week) semaines.push({ week: cleSem, total: weekly, src: 'base' });
+  }
   // Tendance sur les 12 dernières semaines des deux modules
   let trend = 'stable';
   const l12 = semaines.slice(-12).map(w => w.total);
@@ -215,7 +223,7 @@ function _buildContext(gs) {
   }
   const burnout = _leFatigue(semaines, seuilN);
   return {
-    regles: r, c3239, semaines,
+    regles: r, c3239, semaines, cleSem,
     idcc: (() => { try { return localStorage.getItem('CCN_IDCC') || ''; } catch (_) { return ''; } })(),
     seuil: Number(r.seuil) || 35,
     maxSem: c3239 ? (Number(r.maxHebdo) || 48) : 48,
@@ -292,8 +300,8 @@ function _analyzeRollingAverage(ctx, v, infos, sc) {
     }
   }
   if (!ctx.maxSemEnMoyenne) {
-    const l12 = sem.slice(-12), overW = l12.filter(w => w.total > ctx.maxSem), over = overW.length;
-    if (over > 0) v.push({ code: 'V01b', label: `${over} semaine${over > 1 ? 's' : ''} au-dessus de ${_leH(ctx.maxSem)} sur les 12 dernières (${srcTxt(overW)}${estim(overW)})`, severity: 'élevé',
+    const l12 = sem.slice(-12), overW = l12.filter(w => w.week !== ctx.cleSem && w.total > ctx.maxSem), over = overW.length;
+    if (over > 0) v.push({ code: 'V01b', label: `${over} ${ctx.cleSem ? (over > 1 ? 'autres semaines' : 'autre semaine') : (over > 1 ? 'semaines' : 'semaine')} au-dessus de ${_leH(ctx.maxSem)} sur les 12 dernières (${srcTxt(overW)}${estim(overW)})`, severity: 'élevé',
                            article: ctx.c3239 ? 'CCN 3239' : 'L3121-20', value: over });
   }
   if (ctx.trend === 'hausse') {
@@ -372,7 +380,7 @@ function _buildSummary(violations, score, ctx) {
   const ccn = nom ? ` [${nom}]` : '';
   if (!violations.length) return `✅ Dans les limites${ccn} : aucune durée maximale ni repos minimum dépassé.`;
   const top = violations.slice(0, 2).map(x => x.label).join(' · ');
-  const suite = violations.length > 2 ? ` + ${violations.length - 2} autre(s)` : '';
+  const suite = violations.length > 2 ? ` + ${violations.length - 2} autre${violations.length > 3 ? 's' : ''}` : '';
   return `⚠️ ${violations.length} limite${violations.length > 1 ? 's' : ''} dépassée${violations.length > 1 ? 's' : ''}${ccn} — ${top}${suite}`;
 }
 
