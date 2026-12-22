@@ -460,7 +460,7 @@ const GLOSSAIRE = {
     simple: "SMIC",
     expert: "salaire minimum",
     def: "Salaire minimum légal en France : le SMIC. Réévalué chaque année.",
-    exemple: "SMIC 2026 = 12,31€/h brut (1867,02€/mois)"
+    exemple: "SMIC au 1er décembre 2026 = 12,51€/h brut (1897,35€/mois)"
   },
   
   "SMIC": {
@@ -1148,7 +1148,7 @@ const GLOSSAIRE = {
   "visite de reprise": {
     simple: "visite médicale retour",
     expert: "visite de reprise",
-    def: "Visite médicale obligatoire après un arrêt long (30 jours) pour vérifier si tu peux reprendre.",
+    def: "Visite médicale obligatoire après 60 jours d'arrêt maladie, 30 jours d'accident du travail, une maladie professionnelle ou un congé maternité, pour vérifier si tu peux reprendre (art. R4624-31).",
     exemple: "Arrêt 2 mois → visite de reprise avec médecin du travail"
   },
   
