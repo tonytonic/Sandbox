@@ -312,8 +312,7 @@ function _analyzeRollingAverage(ctx, v, infos, sc) {
 // ─── Nuit ─────────────────────────────────────────────────────────
 function _analyzeNightWork(ctx, v, infos, sc) {
   if (!ctx.hasNight) return;
-  sc.push(foxFindScenario(11));
-  if (!ctx.c3239) infos.push({ label: 'Travail de nuit : repos compensateur et, selon ta convention, majoration de salaire', article: 'L3122-8' });
+  if (!ctx.c3239) infos.push({ label: 'Travail de nuit : majoration seulement si ta convention la prévoit. Repos compensateur si tu es « travailleur de nuit » (en général, au moins 3h de nuit 2 fois par semaine)', article: 'L3122-5, L3122-8' });
 }
 
 // ─── Samedi, dimanche, jour férié ─────────────────────────────────
