@@ -343,8 +343,25 @@ window._fox_pre = (function() {
 <div class="fox-popup-backdrop" id="popup-analyse">
   <div class="fox-popup">
     <div class="fox-popup-header">
-      <h2 class="fox-popup-title">⚖️ Analyse Juridique</h2>
+      <h2 class="fox-popup-title">🦊 Kitsune creuse ta semaine</h2>
       <button class="fox-popup-close" onclick="closePopup('popup-analyse')">✕</button>
+    </div>
+    <style>
+      #ka-img{width:92px;height:104px;object-fit:contain;flex-shrink:0;filter:brightness(1.2) contrast(1.1);mix-blend-mode:screen;transform-origin:50% 100%}
+      #ka-bulle{position:relative;flex:1;min-width:0;border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:11px 13px;background:rgba(255,255,255,0.05);color:#e8e8e8;font-size:0.86rem;line-height:1.5;transition:border-color .3s}
+      #ka-bulle:before{content:'';position:absolute;left:-7px;top:44px;width:12px;height:12px;background:#15152a;border-left:1px solid;border-bottom:1px solid;border-color:inherit;transform:rotate(45deg)}
+      .ka-ok #ka-bulle{border-color:rgba(102,187,106,.6)} .ka-vigi #ka-bulle{border-color:rgba(255,202,40,.6)} .ka-garde #ka-bulle{border-color:rgba(239,83,80,.7)}
+      .ka-ok #ka-img{animation:kaSaut .7s ease 2} .ka-vigi #ka-img{animation:kaPenche 2.4s ease-in-out infinite} .ka-garde #ka-img{animation:kaGarde .45s ease 2}
+      @keyframes kaSaut{0%,100%{transform:translateY(0)}45%{transform:translateY(-12px) scale(1.03)}}
+      @keyframes kaPenche{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+      @keyframes kaGarde{0%,100%{transform:scale(1)}25%{transform:translateX(-4px) scale(1.06)}75%{transform:translateX(4px) scale(1.06)}}
+      @media (prefers-reduced-motion:reduce){#ka-img{animation:none!important}}
+    </style>
+    <div id="kitsune-avis" style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+      <img id="ka-img" src="../images/foxplayer.PNG" alt="Kitsune">
+      <div id="ka-bulle"><div id="ka-texte" aria-live="polite"></div>
+        <button id="ka-essai" onclick="analyseEssayerCorrige()" style="display:none;margin-top:9px;width:100%;background:rgba(102,187,106,0.15);border:1px solid rgba(102,187,106,0.5);color:#A5D6A7;border-radius:9px;padding:8px;font-size:0.78rem;font-weight:700;cursor:pointer;">✨ Essayer cette version</button>
+      </div>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
       <div id="analyse-mode" style="font-size:0.82rem;font-weight:700;color:#FF8C42;"></div>
@@ -5606,7 +5623,7 @@ window.addEventListener('storage', (e) => {
 //    ouverture (restauration de sauvegarde, import, edition), le cache popup/bulle
 //    est purge automatiquement -> recalcul propre, sans rien taper.
 // \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
-const FOX_BUILD = '2026-12-22.56'; // 22/12/2026 : limites strictes, bandeau expliqué, couleurs du graphique — // 04/10/2026 : règles 3239 (plafond, majorations, pas d'alerte 10 h/jour) —  // version du moteur Kitsune (affichee par _foxDiag)
+const FOX_BUILD = '2026-12-22.58'; // 22/12/2026 : limites strictes, bandeau expliqué, couleurs du graphique — // 04/10/2026 : règles 3239 (plafond, majorations, pas d'alerte 10 h/jour) —  // version du moteur Kitsune (affichee par _foxDiag)
 (function _foxAutoClean(){
   // (0) Changement de VERSION du code -> purge du cache d'affichage.
   // Garantit qu'apres un deploiement, l'ancien message en cache (ex: '35h nickel'
@@ -6365,41 +6382,47 @@ function spawnFatigueParticles(n) {
 /* 22/12/2026 : analyse poussée ouverte depuis Kitsune. Elle part de la VRAIE semaine (celle que
    Kitsune commente : en cours, sinon la dernière terminée), lue dans M1 ou M2, puis chaque
    modification d'une case bascule en simulation (rien n'est enregistré dans M1/M2). */
-let _analyseMode = 'simu', _analyseSemaine = '';
+let _analyseMode = 'simu', _analyseSemaine = '', _analysePassee = false, _analyseCorrige = null;
 function ouvrirAnalysePoussee() {
   closePopup('popup-fox');
   setTimeout(() => openPopup('popup-analyse'), 360);
 }
+function _analyseIso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+/* M1 et M2 n'enregistrent que les heures sup : une journée = durée de base / 5 + heures sup du jour. */
 function _analyseSemaineReelle() {
   const s = _analyzeLegalSituation();
   _injectCurrentWeekContext(s);
   const w = s.weekly || {};
   if (!w.currentWeekTotal) return null;
-  const lundi = new Date(); lundi.setHours(12, 0, 0, 0);
-  if (w.isPrevWeek && w.lastWeekMon) lundi.setTime(new Date(w.lastWeekMon + 'T12:00:00').getTime());
-  else lundi.setDate(lundi.getDate() - (lundi.getDay() + 6) % 7);
-  const base = (Number(s.baseHebdo) || 35) / 5, jours = [], src = {};
-  let hs = 0;
+  // Même semaine que Kitsune : en cours, sinon la dernière terminée
+  let lundi = new Date(); lundi.setHours(12, 0, 0, 0);
+  lundi.setDate(lundi.getDate() - (lundi.getDay() + 6) % 7);
+  const prec = !!(w.isPrevWeek && w.lastWeekMon);
+  if (prec) lundi = new Date(w.lastWeekMon + 'T12:00:00');
+  const cache = {};
+  // Une date de fin décembre peut être rangée dans l'exercice suivant : on regarde les années voisines
+  const lireAn = (pre, y) => { const k = pre + y; if (!(k in cache)) { try { cache[k] = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (_) { cache[k] = {}; } } return cache[k]; };
+  const base = (Number(s.baseHebdo) || 35) / 5, src = {}, jours = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date(lundi); d.setDate(d.getDate() + i);
-    const y = String(d.getFullYear()), mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
-    const lire = k => { try { return JSON.parse(localStorage.getItem(k + y) || '{}') || {}; } catch (_) { return {}; } };
-    const e1 = lire('DATA_REPORT_')[y + '-' + mm + '-' + dd];
-    let x = 0;
-    if (e1 && typeof e1 === 'object') {
-      x = Number(e1.extra || 0) - Number(e1.recup || 0) - window.FOX_m1AbsHS(e1, y);
+    const k = _analyseIso(d), y = d.getFullYear();
+    let x = 0, trouve = false;
+    [y, y + 1, y - 1].some(a => {
+      const o = lireAn('DATA_REPORT_', a)[k];
+      if (!o || typeof o !== 'object') return false;
+      x = Number(o.extra || 0) - Number(o.recup || 0) - window.FOX_m1AbsHS(o, String(a));
       if (x) src.M1 = 1;
-    } else {
-      const m = lire('CA_HS_TRACKER_V1_DATA_')[y + '-' + mm];
-      x = Number(m && m.days ? (m.days[d.getDate()] || 0) : 0);
-      if (x) src.M2 = 1;
-    }
-    hs += x;
+      return (trouve = true);
+    });
+    if (!trouve) [y, y + 1, y - 1].some(a => {
+      const m = lireAn('CA_HS_TRACKER_V1_DATA_', a)[k.slice(0, 7)], h = Number(m && m.days ? (m.days[d.getDate()] || 0) : 0);
+      if (h) { x = h; src.M2 = 1; }
+      return !!h;
+    });
     jours.push(Math.round(Math.max(0, (i < 5 ? base : 0) + x) * 100) / 100);
   }
-  return { jours, base, prec: !!w.isPrevWeek, src: Object.keys(src).join(' et ') || 'M1',
-           cle: lundi.getFullYear() + '-' + String(lundi.getMonth() + 1).padStart(2, '0') + '-' + String(lundi.getDate()).padStart(2, '0'),
-           du: String(lundi.getDate()).padStart(2, '0') + '/' + String(lundi.getMonth() + 1).padStart(2, '0') };
+  const cle = _analyseIso(lundi);
+  return { jours, base, prec, cle, src: Object.keys(src).join(' et ') || 'M1', du: cle.slice(8, 10) + '/' + cle.slice(5, 7) };
 }
 function _analyseEntete(titre, aide, bouton) {
   const g = i => document.getElementById(i);
@@ -6414,11 +6437,12 @@ function analyseChargerReel() {
   const jours = r ? r.jours : [base, base, base, base, base, 0, 0];
   jours.forEach((h, i) => { document.getElementById('day' + i).value = h; });
   if (r) {
-    _analyseMode = 'reel'; _analyseSemaine = r.cle;
+    _analyseMode = 'reel'; _analyseSemaine = r.cle; _analysePassee = r.prec;
     _analyseEntete('📅 ' + (r.prec ? 'Ta semaine passée' : 'Ta semaine en cours') + ' (du ' + r.du + ')',
-      'Lue dans ' + r.src + (r.src.length > 2 ? ', qui ne gardent' : ', qui ne garde') + ' que tes heures sup : chaque jour = ' + _fmtH(r.base) + ' + tes heures sup. Change une case pour simuler, rien n\'est enregistré.', false);
+      'Tes heures sup lues dans ' + r.src + ', ajoutées à une journée de ' + _fmtH(r.base) + '.' +
+      ' Change une case pour simuler, rien n\'est enregistré.', false);
   } else {
-    _analyseMode = 'simu'; _analyseSemaine = '';
+    _analyseMode = 'simu'; _analyseSemaine = ''; _analysePassee = false;
     _analyseEntete('🧪 Simulation', 'Pas d\'heures sup saisies ces deux dernières semaines dans M1 ou M2. Voici une semaine de base : change les heures pour simuler.', false);
   }
   runAnalyse();
@@ -6428,6 +6452,84 @@ function _analysePasserEnSimu() {
   _analyseMode = 'simu';
   _analyseEntete('🧪 Simulation', 'Tu as modifié ta semaine : appuie sur « Simuler avec ces heures ». Rien n\'est enregistré dans M1 ou M2.', true);
   document.getElementById('analyse-results').style.display = 'none';
+  _kitsuneDit('vigi', 'Change ce que tu veux, puis lance la simulation : je te dis ce que ça donne.', null);
+}
+/* ── Kitsune commente l'analyse ── */
+function _kitsuneDit(humeur, texte, corrige) {
+  const bloc = document.getElementById('kitsune-avis'), img = document.getElementById('ka-img'), pnj = document.getElementById('kitsune-svg');
+  if (!bloc) return;
+  if (pnj && pnj.getAttribute('src')) img.src = pnj.getAttribute('src');
+  bloc.className = ''; void bloc.offsetWidth; bloc.className = 'ka-' + humeur;
+  document.getElementById('ka-texte').textContent = texte;
+  _analyseCorrige = corrige;
+  document.getElementById('ka-essai').style.display = corrige ? 'block' : 'none';
+}
+/* Plus petite baisse pour repasser sous les limites de la semaine (10 h par jour, maximum de la semaine, 1 jour de repos) */
+function _analyseVersionCorrigee(dh, ctx) {
+  const a = dh.slice(), r2 = x => Math.round(x * 100) / 100;
+  if (!ctx.c3239) {
+    a.forEach((h, i) => { if (h > 10) a[i] = 10; });
+    if (a.every(h => h > 0)) a[a.lastIndexOf(Math.min(...a))] = 0;
+  }
+  if (!ctx.maxSemEnMoyenne) {
+    let exc = r2(a.reduce((x, y) => x + y, 0) - ctx.maxSem);
+    const mini = ctx.seuil / 5;
+    for (let g = 0; exc > 0.001 && g < 20; g++) {
+      const i = a.lastIndexOf(Math.max(...a)), cut = Math.min(exc, a[i] > mini ? a[i] - mini : a[i]);
+      a[i] = r2(a[i] - cut); exc = r2(exc - cut);
+    }
+  }
+  return a;
+}
+function _kitsuneCommente(result, gs) {
+  const ctx = result.context; if (!ctx) { document.getElementById('kitsune-avis').style.display = 'none'; return; }
+  const J = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  const nom = (localStorage.getItem('FOX_USER_NAME') || localStorage.getItem('SH_PRENOM') || '').trim();
+  const tot = Math.round(gs.weeklyHours * 100) / 100, reel = _analyseMode === 'reel', dh = gs.dailyHours;
+  const codes = result.violations.map(v => v.code), semaine = codes.some(c => /^V0(1|3|5|9)$/.test(c));
+  const hs = Math.max(0, Math.round((tot - ctx.seuil) * 100) / 100);
+  let t = nom ? nom + ', ' : '', corrige = null, humeur;
+  if (semaine) {
+    humeur = 'garde';
+    const pb = [];
+    if (codes.includes('V01')) pb.push('la semaine dépasse ' + _fmtH(ctx.maxSem) + ' de ' + _fmtH(tot - ctx.maxSem));
+    const longs = ctx.c3239 ? [] : dh.map((h, i) => h > 10 ? J[i] : '').filter(Boolean);
+    if (longs.length) pb.push(longs.length > 2 ? longs.length + ' journées dépassent 10h' : longs.join(' et ') + (longs.length > 1 ? ' dépassent 10h' : ' dépasse 10h'));
+    if (codes.includes('V09')) pb.push('tu n\'as aucun jour de repos');
+    t += pb.join(', et ') + '. ';
+    corrige = _analyseVersionCorrigee(dh, ctx);
+    const diff = corrige.map((h, i) => ({ i, d: Math.round((dh[i] - h) * 100) / 100 })).filter(x => x.d > 0);
+    const enMoins = _fmtH(diff.reduce((a, x) => a + x.d, 0)) + ' en moins (' + diff.map(x => J[x.i] + ' −' + _fmtH(x.d)).join(', ') + ')';
+    const apres = foxScenarioEngineExpert(Object.assign({}, gs, { dailyHours: corrige, weeklyHours: corrige.reduce((a, b) => a + b, 0), hasSundayWork: corrige[6] > 0, hasSaturdayWork: corrige[5] > 0 }));
+    if (!diff.length || apres.violations.some(v => /^V0(1|3|5|9)$/.test(v.code))) corrige = null;
+    else if (reel && _analysePassee) t += 'Il aurait fallu ' + enMoins + '. Garde une trace de tes horaires et vérifie ton bulletin.';
+    else t += 'Avec ' + enMoins + ', tu repasses sous les limites.';
+    if (corrige && apres.violations.some(v => v.code === 'V02')) t += ' Mais ta moyenne sur ' + ctx.nMoy + ' semaines resterait trop haute.';
+  } else if (codes.includes('V02')) {
+    humeur = 'vigi';
+    t += (nom ? 'cette' : 'Cette') + ' semaine passe toute seule, mais ta moyenne sur ' + ctx.nMoy + ' semaines dépasse ' + _fmtH(ctx.maxMoy) + '. Il te faut des semaines plus légères.';
+  } else if (codes.length) {
+    humeur = 'vigi';
+    t += (nom ? 'cette' : 'Cette') + ' semaine est dans les limites. Par contre, une semaine récente les a dépassées : regarde en dessous.';
+  } else {
+    const reste = Math.round((ctx.maxSem - tot) * 100) / 100;
+    humeur = !ctx.maxSemEnMoyenne && reste <= 4 ? 'vigi' : 'ok';
+    t += (nom ? 'tu' : 'Tu') + ' es dans les limites' + (hs ? ', avec ' + _fmtH(hs) + ' sup' : '') + '. ';
+    if (ctx.maxSemEnMoyenne) t += tot > ctx.maxSem ? 'Tu passes ' + _fmtH(ctx.maxSem) + ' cette semaine : c\'est permis si ta moyenne sur 4 mois reste en dessous.' : '';
+    else t += reste > 0 ? 'Il reste ' + _fmtH(reste) + ' avant le maximum de ' + _fmtH(ctx.maxSem) + '.' : 'Tu es pile au maximum de ' + _fmtH(ctx.maxSem) + '.';
+  }
+  t = t.trim();
+  _kitsuneDit(humeur, t.charAt(0).toUpperCase() + t.slice(1), corrige);
+}
+function analyseEssayerCorrige() {
+  if (!_analyseCorrige) return;
+  const c = _analyseCorrige;
+  c.forEach((h, i) => { document.getElementById('day' + i).value = h; });
+  if (c[6] === 0) document.getElementById('chk-sunday').checked = false;
+  if (c[5] === 0) document.getElementById('chk-saturday').checked = false;
+  _analysePasserEnSimu();
+  _analyseEntete('🧪 Version de Kitsune', 'La même semaine, ramenée sous les limites. Rien n\'est enregistré dans M1 ou M2.', true);
+  runAnalyse();
 }
 document.addEventListener('input', e => {
   if (e.target && e.target.id && /^(day[0-6]|chk-(night|sunday|saturday|holiday))$/.test(e.target.id)) _analysePasserEnSimu();
@@ -6489,7 +6591,7 @@ function runAnalyse() {
      <div style="background:rgba(255,255,255,0.04);border-radius:4px;height:5px;margin-bottom:10px;">
        <div style="background:${_scColor};width:${_sc}%;height:5px;border-radius:4px;"></div>
      </div>
-     <div style="font-size:0.82rem;color:#aaa;line-height:1.6;">${result.summary||''}</div>
+     ${result.violations?.length && result.context ? '' : `<div style="font-size:0.82rem;color:#aaa;line-height:1.6;">${result.summary||''}</div>`}
      ${(result.infos&&result.infos.length)?'<div style="margin-top:8px;font-size:0.78rem;color:#bbb;line-height:1.55;">'+result.infos.map(i=>'\u2139\uFE0F '+i.label+(i.article?' <small style="opacity:0.5">art. '+i.article+'</small>':'')).join('<br>')+'</div>':''}
      <div style="margin-top:10px;padding:8px 10px;background:rgba(255,255,255,0.03);border-radius:7px;font-size:0.7rem;color:#555;line-height:1.6;">
        <strong style="color:#444;">Comment lire ce score ?</strong><br>
@@ -6506,6 +6608,7 @@ function runAnalyse() {
        <div class="sc-legal">${s.legal||''} \u00B7 ${s.risk||'\u2014'}</div>
        <div style="font-size:0.78rem;color:#777;margin-top:4px;">${s.conseil?.message||''}</div>
      </div>`).join('');
+  _kitsuneCommente(result, gs);
   // 22/12/2026 : une simulation ne touche pas aux compteurs (l'ancien appel gainXP visait une fonction qui n'existe plus)
   if (_analyseMode === 'reel' && _analyseSemaine) {
     var _hvEl = document.getElementById('hud-violations'); if (_hvEl) _hvEl.textContent = result.violations?.length||0;
