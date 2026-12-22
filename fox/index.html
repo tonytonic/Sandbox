@@ -2635,12 +2635,25 @@ function _analyzeLegalSituation() {
     // Moyenne 12 semaines — les semaines vacances comptent comme baseHebdo (35h)
     // Elles font baisser la moyenne naturellement, sans être exclues
     // Seul maxWeekTotal exclut les semaines vacances (pic ponctuel non représentatif)
-    const weekArrAvg = weekArr.map(w => {
+    const _saisies = weekArr.map(w => {
       const isVac = _isVacWeekM4(w.mon) || weeksWithDayOff.has(isoWeekKey(w.mon || ''));
       return isVac ? { ...w, total: baseHebdo } : w; // vacances = semaine normale 35h
     });
-    for (let i = 0; i < weekArrAvg.length; i++) {
-      const win = weekArrAvg.slice(Math.max(0, i - 11), i + 1);
+    // 22/12/2026 : la moyenne porte sur des semaines CONSÉCUTIVES. Une semaine sans saisie (entre la
+    // première saisie et la dernière semaine terminée) compte pour la durée de base : avant elle
+    // était sautée, et la moyenne était trop haute.
+    const weekArrAvg = [];
+    if (_saisies.length) {
+      const _parLundi = {}; _saisies.forEach(w => { _parLundi[w.mon] = w; });
+      const _iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const _dj = new Date(); _dj.setDate(_dj.getDate() - (_dj.getDay() + 6) % 7 - 7);
+      const _derniere = _saisies[_saisies.length - 1].mon, _fin = _iso(_dj) > _derniere ? _iso(_dj) : _derniere;
+      for (let d = new Date(_saisies[0].mon + 'T12:00:00'), g = 0; _iso(d) <= _fin && g < 60; d.setDate(d.getDate() + 7), g++) {
+        weekArrAvg.push(_parLundi[_iso(d)] || { mon: _iso(d), total: baseHebdo, ot: 0 });
+      }
+    }
+    for (let i = 11; i < weekArrAvg.length; i++) {
+      const win = weekArrAvg.slice(i - 11, i + 1);
       const avg = win.reduce((s, w) => s + w.total, 0) / win.length;
       if (avg > maxAvg12) maxAvg12 = avg;
     }
@@ -2670,14 +2683,15 @@ function _analyzeLegalSituation() {
       hasWeekViol:  !_maxMoy && maxWeekTotal > _maxSem,
       maxSem: _maxSem, maxSemMoyenne: _maxMoy, conv3239: _c3239,
       avgConv: Math.round(maxAvgConv * 100) / 100, avgConvN: _cvN, avgConvMax: _cvMax,
-      hasAvgConvViol: !!_cvN && weekArr.length >= _cvN && maxAvgConv > _cvMax,
+      hasAvgConvViol: !!_cvN && weekArrAvg.length >= _cvN && maxAvgConv > _cvMax,
       // Art. L3121-22 : moyenne sur 12 sem CONSECUTIVES — il faut au moins 12 sem effectives
       // Sans cette protection, 1 seule semaine à 45h déclenche l'alerte (faux positif)
-      hasAvgViol:   !_c3239 && weekArr.length >= 12 && maxAvg12 > 44,
+      hasAvgViol:   !_c3239 && weekArrAvg.length >= 12 && maxAvg12 > 44,
       // Alerte uniquement à partir de 44h moyenne 12 sem (Art. L3121-22)
       // Pas d'alerte sous-seuil — le seuil légal est 44h, point.
       hasWeekAlert: false,
       totalWeeks:   weekArr.length,
+      semainesSuivies: weekArrAvg.length,   // semaines consécutives depuis la première saisie
       // Semaine ISO courante (peut etre partielle) — total correct via weekArr
       isoWeekTotal: _curWeekEntry ? Math.round(_curWeekEntry.total * 100) / 100 : 0,
       isoWeekHS:    _curWeekEntry ? Math.round(_curWeekEntry.ot * 100) / 100 : 0,
@@ -2963,7 +2977,7 @@ function _generateDynamicMessageBase(situation, deltaH, burnoutScore) {
     } else if (!_w3239 && cwTotal > 44) {
       // Lire la vraie moyenne 12 semaines depuis s.weekly pour ne pas alarmer à tort
       const avg12 = (s && s.weekly && s.weekly.maxAvg12) ? Math.round(s.weekly.maxAvg12 * 10) / 10 : 0;
-      const _has12 = (s.weekly.totalWeeks || 0) >= 12;   // 22/12/2026 : pas de « moyenne sur 12 semaines » avec moins de 12 semaines saisies
+      const _has12 = (s.weekly.semainesSuivies || 0) >= 12;   // 22/12/2026 : pas de « moyenne sur 12 semaines » avec moins de 12 semaines saisies
       const avg12Over = _has12 && avg12 > 44;
       return {
         titre: `⚠️ ${_isPrevW ? 'Sem. passée' : 'Semaine'} à ${_fmtH(cwTotal)} — semaine chargée`,
@@ -4420,7 +4434,7 @@ function _kitsuneAlertePopup(s, alerteMsg) {
   if (w.hasWeekViol) { m.push('semaine de ' + _fmtH(w.maxWeekTotal) + (w.maxWeekMon ? ' (lundi ' + w.maxWeekMon.slice(8, 10) + '/' + w.maxWeekMon.slice(5, 7) + ')' : '') + ', max ' + (w.maxSem || 48) + 'h'); danger = danger || recent(w.maxWeekMon); }
   if (d.hasDailyRisk) { m.push('journée de ' + _fmtH(d.maxDayTotal) + jour(d.maxDayDate) + ', max 10h'); danger = danger || (d.hasDailyCrit && d.dailyRecent); }
   if (w.hasAvgViol) m.push('moyenne de ' + _fmtH(w.maxAvg12) + ' sur 12 semaines, max 44h');
-  if (w.hasAvgConvViol) m.push('moyenne de ' + _fmtH(w.avgConv) + ', max ' + w.avgConvMax + 'h');
+  if (w.hasAvgConvViol) m.push('moyenne de ' + _fmtH(w.avgConv) + ' sur ' + (w.avgConvN >= 17 ? '4 mois' : w.avgConvN + ' semaines') + ', max ' + w.avgConvMax + 'h');
   if (a.hasContingentDanger) m.push('contingent atteint : ' + _fmtH(a.annualOT) + ' / ' + _fmtH(a.contingentMax));
   else if (a.hasContingentAlert) m.push('contingent à ' + a.contingentPct + ' %');
   if (!m.length) return alerteMsg || null;
@@ -5586,7 +5600,7 @@ window.addEventListener('storage', (e) => {
 //    ouverture (restauration de sauvegarde, import, edition), le cache popup/bulle
 //    est purge automatiquement -> recalcul propre, sans rien taper.
 // \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
-const FOX_BUILD = '2026-12-22.53'; // 22/12/2026 : limites strictes, bandeau expliqué, couleurs du graphique — // 04/10/2026 : règles 3239 (plafond, majorations, pas d'alerte 10 h/jour) —  // version du moteur Kitsune (affichee par _foxDiag)
+const FOX_BUILD = '2026-12-22.54'; // 22/12/2026 : limites strictes, bandeau expliqué, couleurs du graphique — // 04/10/2026 : règles 3239 (plafond, majorations, pas d'alerte 10 h/jour) —  // version du moteur Kitsune (affichee par _foxDiag)
 (function _foxAutoClean(){
   // (0) Changement de VERSION du code -> purge du cache d'affichage.
   // Garantit qu'apres un deploiement, l'ancien message en cache (ex: '35h nickel'
@@ -6437,7 +6451,7 @@ function refreshModulesPopup() {
       </div>
       <div style="font-size:0.72rem;color:#666;margin-bottom:10px;">
         ${src === 'fusion'
-          ? 'Fusion intelligente \u2014 M1 et M2 combin\u00E9s mois par mois, z\u00E9ro doublon. Le cumul est pr\u00E9serv\u00E9 m\u00EAme si vous changez de module.'
+          ? 'Fusion intelligente \u2014 M1 et M2 combin\u00E9s mois par mois, z\u00E9ro doublon. Le cumul est pr\u00E9serv\u00E9 m\u00EAme si tu changes de module.'
           : `Source forc\u00E9e manuellement sur ${src}. Les mois sans donn\u00E9es dans ${src} sont compl\u00E9t\u00E9s par l'autre module.`
         }
       </div>
@@ -6480,28 +6494,32 @@ function refreshModulesPopup() {
       </div>
       <div style="display:grid;grid-template-columns:repeat(${(() => {
         const ccn = _kitsuneGetCCN();
-        return ccn.taux_inter !== null ? 4 : 3;
+        // 22/12/2026 : convention à taux unique (ex. 3239 assistant maternel, +10 %) : une seule case
+        if (ccn.taux_inter == null && ccn.taux1 === ccn.taux2) return 2;
+        return ccn.taux_inter != null ? 4 : 3;
       })()},1fr);gap:8px;font-size:0.83rem;margin-top:8px;">
         ${(() => {
           const ccn = _kitsuneGetCCN();
           const label1 = ccn.taux1 || 25;
           const label2 = ccn.taux_inter || 10;
           const label3 = ccn.taux2 || 50;
-          const has3Tiers = ccn.taux_inter !== null;
+          const has3Tiers = ccn.taux_inter != null;
+          const unSeulTaux = !has3Tiers && ccn.taux1 === ccn.taux2;
           return `
         <div style="background:rgba(255,255,255,0.03);border-radius:8px;padding:10px;text-align:center;">
           <div style="color:#555;font-size:0.7rem;">HS +${label1}%</div>
-          <div style="font-weight:700;color:#eee;">${_fmtH((cum?.totalPlus25||0))}</div>
+          <div style="font-weight:700;color:#eee;">${_fmtH((cum?.totalPlus25||0) + (unSeulTaux ? (cum?.totalPlus50||0) : 0))}</div>
         </div>
         ${has3Tiers ? `
         <div style="background:rgba(255,255,255,0.03);border-radius:8px;padding:10px;text-align:center;">
           <div style="color:#555;font-size:0.7rem;">HS +${label2}%</div>
           <div style="font-weight:700;color:#eee;">${_fmtH((cum?.totalPlus10||0))}</div>
         </div>` : ''}
+        ${unSeulTaux ? '' : `
         <div style="background:rgba(255,255,255,0.03);border-radius:8px;padding:10px;text-align:center;">
           <div style="color:#555;font-size:0.7rem;">HS +${label3}%</div>
           <div style="font-weight:700;color:#eee;">${_fmtH((cum?.totalPlus50||0))}</div>
-        </div>
+        </div>`}
         <div style="background:rgba(255,255,255,0.03);border-radius:8px;padding:10px;text-align:center;">
           <div style="color:#555;font-size:0.7rem;">XP bonus</div>
           <div style="font-weight:700;color:#FFD700;">+${cum?.xpBonus||0} XP</div>
@@ -6558,7 +6576,7 @@ function refreshModulesPopup() {
       </div>`;
   });
 
-  if (!years.length) html += '<p style="color:#555;text-align:center;">Aucune donn\u00E9e \u2014 ouvrez le Module 1 ou 2.</p>';
+  if (!years.length) html += '<p style="color:#555;text-align:center;">Aucune donn\u00E9e \u2014 ouvre le Module 1 ou 2.</p>';
   // \u2500\u2500 Diagnostic M1 \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
   try {
     const y = (moduleReader.detectAllYears ? moduleReader.detectAllYears() : []).join(', ') || '\u2014';
