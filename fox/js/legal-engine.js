@@ -226,8 +226,8 @@ function _buildContext(gs) {
     weeklyHours: weekly,
     dailyHours: dh,
     hasNight: !!gs.hasNightWork,
-    hasSunday: !!gs.hasSundayWork,
-    hasSaturday: !!gs.hasSaturdayWork,
+    hasSunday: !!gs.hasSundayWork || dh[6] > 0,      // heures saisies le dimanche = case cochée
+    hasSaturday: !!gs.hasSaturdayWork || dh[5] > 0,
     hasHoliday: !!gs.hasHolidayWork,
     joursTravailles: dh.filter(h => h > 0).length,
     annee, hsAnnee: off ? Number(off.total) || 0 : null, hsSource: off ? off.source : null,
@@ -250,13 +250,13 @@ function _analyzeCurrentWeek(ctx, v, infos, sc) {
     if (!ctx.c3239) sc.push(foxFindScenario(4));
   } else if (!ctx.c3239 && h >= 45) {
     sc.push(foxFindScenario(3));          // « 45 h approche la limite de 48 h »
-  } else if (h <= ctx.seuil) {
-    sc.push(foxFindScenario(1));
+  } else if (h <= ctx.seuil && !ctx.hasSunday && ctx.dailyHours.every(d => d <= 10)) {
+    sc.push(foxFindScenario(1));   // « Conforme » : seulement si rien d'autre à signaler
   }
   if (!ctx.c3239) {   // 10 h par jour : Code du travail (non applicable en 3239)
     ctx.dailyHours.forEach((d, i) => {
       if (d > 10) {
-        v.push({ code: 'V05', label: `Journée de ${_leH(d)} (${FOX_JOURS[i]}) : plus de 10 h`, severity: 'moyen', article: 'L3121-18', value: d });
+        v.push({ code: 'V05', label: `Journée de ${_leH(d)} (${FOX_JOURS[i]}) : plus de 10h`, severity: 'moyen', article: 'L3121-18', value: d });
       }
     });
   }
@@ -343,10 +343,8 @@ function _analyzeContingent(ctx, v, infos, sc) {
 // ─── Fatigue (score calculé sur les 12 dernières semaines de M1) ──
 function _analyzeBurnout(ctx, v, infos, sc) {
   if (ctx.burnoutScore < 40) return;
-  infos.push({ label: `Signal de fatigue : ${ctx.burnoutScore}/100 sur tes dernières semaines (M1 et M2)`, article: '' });
-  if (ctx.burnoutScore >= 80) { sc.push(foxFindScenario(401)); sc.push(foxFindScenario(556)); }
-  else if (ctx.burnoutScore >= 60) { sc.push(foxFindScenario(401)); sc.push(foxFindScenario(406)); }
-  else { sc.push(foxFindScenario(402)); }
+  infos.push({ label: `Charge de tes dernières semaines : ${ctx.burnoutScore}/100 (calculée sur tes heures M1 et M2, pas un avis médical)`, article: '' });
+  // Pas de fiche santé (insomnie, démotivation…) : des heures saisies ne permettent pas de déduire un symptôme.
 }
 
 // ─── Score (0-100) ────────────────────────────────────────────────
@@ -357,6 +355,7 @@ function _computeRiskScore(violations, ctx) {
   const hs = Math.max(0, ctx.weeklyHours - ctx.seuil);
   s += Math.min(15, hs * 1.5);
   if (ctx.trend === 'hausse') s += 5;
+  if (violations.length) s = Math.max(25, s);   // une limite dépassée n'est jamais « Sain »
   return Math.min(100, Math.round(s));
 }
 
@@ -374,7 +373,7 @@ function _buildSummary(violations, score, ctx) {
   if (!violations.length) return `✅ Dans les limites${ccn} : aucune durée maximale ni repos minimum dépassé.`;
   const top = violations.slice(0, 2).map(x => x.label).join(' · ');
   const suite = violations.length > 2 ? ` + ${violations.length - 2} autre(s)` : '';
-  return `⚠️ ${violations.length} limite(s) dépassée(s)${ccn} — ${top}${suite}`;
+  return `⚠️ ${violations.length} limite${violations.length > 1 ? 's' : ''} dépassée${violations.length > 1 ? 's' : ''}${ccn} — ${top}${suite}`;
 }
 
 function _emptyEngineResult() {
