@@ -1726,14 +1726,17 @@ try{var _eco=sessionStorage.getItem('ecoBack')==='1';sessionStorage.removeItem('
       <div id="qsChoiceTitle" style="color:#fff;font-size:13px;font-weight:700;margin-bottom:8px;">Où saisis-tu tes heures ?</div>
       <div id="qsOpts" style="display:grid;grid-template-columns:1fr;gap:8px;"></div>
       <!-- 22/12/2026 : La Saga de Kitsune (js/saga-annonce.js) : activer ou couper les annonces, ouvrir le jeu -->
+      <div id="sagaReglages" hidden>
       <div style="color:#fff;font-size:13px;font-weight:700;margin:14px 0 6px;">La Saga de Kitsune</div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;">
         <button type="button" class="qs-opt" id="sagaOpt" aria-pressed="false" onclick="sagaReglage(true)">🎬 Annonces</button>
         <button type="button" class="qs-opt" onclick="location.href='fox/saga.html'">▶ Les épisodes</button>
       </div>
-      <div style="color:rgba(255,255,255,0.6);font-size:11.5px;line-height:1.4;margin-top:6px;">Un petit film par semaine terminée, à partir du compteur annuel ou des heures mensualisées. Tes heures ne sont jamais modifiées.</div>
+      <div style="color:rgba(255,255,255,0.6);font-size:11.5px;line-height:1.4;margin-top:6px;">Un petit film par semaine terminée, à partir du compteur annuel ou des heures mensualisées. Tes heures ne sont jamais modifiées. Annonces coupées, la Saga reste dans Fox.</div>
+      </div>
       <!-- SANDBOX uniquement -->
       <button type="button" class="qs-opt" style="width:100%;margin-top:8px;border-color:#7be0a0" onclick="location.href='fox/saga.html?demo'">🧪 Test Sandbox : toutes les vidéos</button>
+      <button type="button" class="qs-opt" style="width:100%;margin-top:8px;border-color:#7be0a0" onclick="sagaTestAnnonce()">🧪 Test Sandbox : l’annonce du 1er janvier</button>
     </div>
   </div>
   <script>
@@ -5323,6 +5326,7 @@ function hasConsent(){
 <script src="js/diagnostic.js"></script>
 <!-- 22/12/2026 : La Saga de Kitsune, annonce d'un nouvel épisode (facultatif) -->
 <script src="js/hs-officiel.js"></script>
+<script>window.SAGA_TEST=1;/* SANDBOX uniquement : la Saga est ouverte avant le 1er janvier 2027 */</script>
 <script src="js/saga-donnees.js"></script>
 <script src="js/saga-annonce.js"></script>
 <script>
