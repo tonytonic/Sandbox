@@ -113,9 +113,13 @@
     var dec={};Object.keys(tot).forEach(function(y){var o=null;try{o=root.hsOfficiel&&!FAUX?root.hsOfficiel(y):null;}catch(x){}dec[y]=o&&o.total>tot[y]?o.total-tot[y]:0;});
     /* XP : le total de Fox moins ce qui a été gagné après chaque semaine */
     var an={},somme=0;W.forEach(function(e){var a=an[e.ex]||0,g=Math.min(e.xpH,Math.max(0,450-a));an[e.ex]=a+g;e.xp=Math.floor(g*100);somme+=e.xp;});
-    var xp=Math.max(0,Math.max(num(get('rpg_xp')),somme)-somme),energie=100;
+    /* Le total est celui de Fox, jamais plus : si Fox a déjà compté ces heures, on prend son XP tel quel ;
+       sinon, ce qu'il créditera à sa prochaine ouverture (le plus grand des deux modules, sans les additionner). */
+    var par={M1:0,M2:0};W.forEach(function(e){for(var m in e.src)par[m]+=e.xp;});
+    var rpg=num(get('rpg_xp')),credit=Math.max(par.M1,par.M2),lc=json('FOX_LAST_CUMUL');
+    var total=rpg&&lc&&Math.max(num(lc.m1),num(lc.m2))*100>=credit-50?rpg:Math.max(rpg,credit),reste=somme,energie=100;
     W.forEach(function(e,i){
-      e.xpAvant=xp;xp+=e.xp;e.xpApres=xp;e.nivAvant=niveau(e.xpAvant);e.nivApres=niveau(xp);
+      e.xpAvant=Math.max(0,total-reste);reste-=e.xp;var xp=e.xpApres=Math.max(0,total-reste);e.nivAvant=niveau(e.xpAvant);e.nivApres=niveau(xp);
       e.formeAvant=forme(e.nivAvant.n);e.forme=forme(e.nivApres.n);e.evolution=e.forme>e.formeAvant;
       cum[e.ex]=(cum[e.ex]===undefined?dec[e.ex]:cum[e.ex]);var av=cum[e.ex];cum[e.ex]=av+e.hs;
       e.contingent=c3239?null:{max:R.contingent,avant:r2(av),apres:r2(cum[e.ex]),pct:Math.round(cum[e.ex]/R.contingent*100)};
@@ -160,10 +164,13 @@
   }
 
   function faux(o,f){FAUX=o;try{return f();}finally{FAUX=null;}}
+  /* XP réel de la personne : la forme de Kitsune ne dépasse jamais ce qu'elle a débloqué */
+  function xpActuel(){try{var E=construire();if(E.length)return E[E.length-1].xpApres;}catch(e){}return num(get('rpg_xp'));}
   function exemple(){
+    var reel=String(xpActuel());
     var a=iso(new Date()),d=dat(a);d.setDate(d.getDate()-(d.getDay()+6)%7-7);var o={},k=iso(d);
     [4,3,3,3,2].forEach(function(x,i){o[plus(k,i)]={extra:x};});
-    var S={rpg_xp:'36100'};S['DATA_REPORT_'+k.slice(0,4)]=JSON.stringify(o);
+    var S={rpg_xp:reel};S['DATA_REPORT_'+k.slice(0,4)]=JSON.stringify(o);
     return faux(S,function(){var E=construire(a);return E[E.length-1];});
   }
   /* Démo (fox/saga.html?demo) : 52 semaines inventées qui passent par tous les cas */
@@ -196,6 +203,6 @@
     var L={semaine:'plus de '+h(e.maxSem)+' dans la semaine',jour:'une journée à plus de 10 h',moyenne:'moyenne trop haute',repos:'aucun jour de repos'};
     return h(e.hs)+' sup'+(e.limites.length?', '+L[e.limites[0].t]:e.franchi?', contingent dépassé':'');
   }
-  root.Saga={T_RECITS:T_RECITS,exemple:exemple,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
+  root.Saga={T_RECITS:T_RECITS,exemple:exemple,xpActuel:xpActuel,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.Saga;
 })(typeof window!=='undefined'?window:globalThis);

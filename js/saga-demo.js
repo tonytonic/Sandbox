@@ -3,15 +3,18 @@
    Ne touche à aucune donnée : tout est inventé en mémoire. */
 'use strict';
 (function(){
-  const A=Saga.annee(),un=f=>A.find(f),P=un(e=>e.type==='pieces'&&!e.boss),N=un(e=>e.xp>0&&e.type==='pieces');
+  /* Kitsune est toujours à la forme réellement débloquée par la personne ; seul le groupe « Les 9 évolutions » montre la suite */
+  const XPR=Saga.xpActuel(),reel=e=>{e.xpApres=XPR;e.xpAvant=Math.max(0,XPR-e.xp);e.nivAvant=Saga.niveau(e.xpAvant);e.nivApres=Saga.niveau(XPR);e.forme=e.formeAvant=Saga.forme(e.nivApres.n);e.evolution=false;return e};
+  const A=Saga.annee().map(reel),un=f=>A.find(f),P=un(e=>e.type==='pieces'&&!e.boss),N=un(e=>e.xp>0&&e.type==='pieces');
   const DEC=['fox-bg-2','fox-bg-3','fox-bg-4','fox-bg','fox-bg-noel'],L=[],DS=i=>i>=50?4:i<1?4:i<13?3:i<26?0:i<39?1:2;
   const faire=(base,v,x,ex)=>{const e=JSON.parse(JSON.stringify(base));Object.assign(e.v,{fete:null,ciel:'clair'},v);Object.assign(e,{exemple:true,evolution:false},x);e.formeAvant=e.forme;if(ex)e.extrait=ex;return e};
   const mets=(g,ico,nom,f)=>L.push({g,ico,nom,f});
-  Saga.T_RECITS.forEach((n,i)=>mets('Les 52 histoires de l’année','📖',(i+1)+'. '+n,()=>faire(P,{},{recit:i,titre:n,numero:i+1,decor:DEC[DS(i)],forme:1+i%10},S=>[0,S.R2])));
-  [['jour','Une journée de plus de 10 h : le Spectre',{jourMax:'11 h'}],['semaine','Plus de 48 h : le Golem',{total:50}],['moyenne','Moyenne sur 12 semaines : l’Hydre',{moyenne:44.6}],['repos','Aucun jour de repos : l’Ombre',{victoire:false,total:P.jours.reduce((s,j)=>s+(j.h||8),0),jours:P.jours.map(j=>Object.assign({},j,{h:j.h||8,conge:false}))}],['zenji','Plusieurs limites la même semaine : Zenji, le chef',{total:50,nLimites:2,limites:[{t:'semaine',max:48,trop:2},{t:'jour',n:1,h:11,max:10}]}],['contingent','Contingent dépassé : le Gardien',{contingent:{apres:223,max:220,pct:101}}]].forEach(([b,n,x],i)=>mets('Les 6 boss, selon la limite dépassée','👁️',n,()=>faire(P,{coup:i*2,fin:i},Object.assign({boss:b,titre:n.split(' : ')[1],recit:3+i*8,decor:DEC[i%5],forme:2+i},x),S=>[0,S.R2])));
-  for(let f=2;f<=10;f++)mets('Les 9 évolutions','✨',NOMS[f],()=>({forme:f}));
+  Saga.T_RECITS.forEach((n,i)=>mets('Les 52 histoires de l’année','📖',(i+1)+'. '+n,()=>faire(P,{},{recit:i,titre:n,numero:i+1,decor:DEC[DS(i)]})));
+  [['jour','Une journée de plus de 10 h : le Spectre',{jourMax:'11 h'}],['semaine','Plus de 48 h : le Golem',{total:50}],['moyenne','Moyenne sur 12 semaines : l’Hydre',{moyenne:44.6}],['repos','Aucun jour de repos : l’Ombre',{victoire:false,total:P.jours.reduce((s,j)=>s+(j.h||8),0),jours:P.jours.map(j=>Object.assign({},j,{h:j.h||8,conge:false}))}],['zenji','Plusieurs limites la même semaine : Zenji, le chef',{total:50,nLimites:2,limites:[{t:'semaine',max:48,trop:2},{t:'jour',n:1,h:11,max:10}]}],['contingent','Contingent dépassé : le Gardien',{contingent:{apres:223,max:220,pct:101}}]].forEach(([b,n,x],i)=>mets('Les 6 boss, selon la limite dépassée','👁️',n,()=>faire(P,{coup:i*2,fin:i},Object.assign({boss:b,titre:n.split(' : ')[1],recit:3+i*8,decor:DEC[i%5]},x))));
+  [['Une carte commune',[1]],['Une carte rare',[30]],['Une carte épique',[37]],['Une carte légendaire',[46]],['Trois cartes d’un coup',[17,60,50]]].forEach(([n,c])=>mets('Les cartes à collectionner','🃏',n,()=>faire(P,{},{cartes:c},S=>[S.CA-.3,S.TOTAL])));
+  for(let f=2;f<=10;f++)mets('Les 9 évolutions (en vrai, seulement celles débloquées)','✨',NOMS[f],()=>({forme:f}));
   Object.keys(FETES).forEach((k,i)=>mets('Les fêtes de l’année','🎉',FETES[k].replace('Spécial ',''),()=>faire(P,{fete:k},{decor:DEC[i%5]},S=>[0,3.6])));
-  'Ondes,Étoile,Spirale,Cercle magique,Couronne d’étoiles'.split(',').forEach((n,i)=>mets('Les passages de niveau','⬆️',n,()=>faire(N,{niveau:i},{decor:DEC[i],forme:EN3D[i],nivApres:Object.assign({},N.nivApres,{n:N.nivAvant.n+1})},S=>[S.XP-.2,S.XP+3])));
+  'Ondes,Étoile,Spirale,Cercle magique,Couronne d’étoiles'.split(',').forEach((n,i)=>mets('Les passages de niveau','⬆️',n,()=>faire(N,{niveau:i},{decor:DEC[i],nivApres:Object.assign({},N.nivApres,{n:N.nivAvant.n+1})},S=>[S.XP-.2,S.XP+3])));
   A.forEach(e=>mets('Une année complète (52 épisodes entiers)',e.boss?'👁️':e.type==='conges'?'🏰':'📖',e.numero+'. '+e.titre,()=>{e.exemple=true;return e}));
 
   let i=-1,suite=false;const $=k=>document.getElementById(k),el=(t,c,x)=>{const n=document.createElement(t);n.style.cssText=c||'';if(x!==undefined)n.textContent=x;return n};
