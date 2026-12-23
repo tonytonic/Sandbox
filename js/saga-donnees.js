@@ -184,11 +184,15 @@
   function etat(){return json(CLE)||{};}
   function maj(o){var e=etat();for(var k in o)e[k]=o[k];try{root.localStorage.setItem(CLE,JSON.stringify(e));}catch(x){}return e;}
   /* Annonce dans le menu : 'proposer' (jamais demandé), 'episode' (activé, nouvel épisode) ou null */
+  var DEBUT='2027-01-01';   /* lancement : avant cette date, rien n'est affiché dans le menu ni dans Fox (SAGA_TEST : Sandbox seulement) */
+  function ouverte(auj){return !!root.SAGA_TEST||(auj||iso(new Date()))>=DEBUT;}
+  function nouveau(e){var s=etat();return !!e&&!e.exemple&&!(s.vu&&s.vu>=e.cle)&&(dat(iso(new Date()))-dat(e.fin))/864e5<=28;}
   function annonce(auj){
-    auj=auj||iso(new Date());var s=etat();if(s.actif===false)return null;
-    var E=construire(auj);if(!E.length)return null;var d=E[E.length-1];
-    if((dat(auj)-dat(d.fin))/864e5>28)return null;
-    if(s.actif!==true)return s.propose===auj||!E.some(function(e){return e.hs>0;})?null:{quoi:'proposer',ep:d};
+    auj=auj||iso(new Date());var s=etat();if(s.actif===false||!ouverte(auj))return null;
+    var E=construire(auj),d=E[E.length-1],vieux=!d||(dat(auj)-dat(d.fin))/864e5>28;
+    /* première ouverture du menu après le lancement : on présente la Saga à tout le monde, une fois par jour, deux fois au plus */
+    if(s.actif!==true){if(s.propose===auj)return null;if(vieux){d=exemple();d.exemple=true;}return {quoi:'proposer',ep:d};}
+    if(vieux)return null;
     if(s.vu&&s.vu>=d.cle)return null;
     if(s.tard===d.cle+'|'+auj||(s.reports===d.cle&&s.nReports>=2))return null;
     return {quoi:'episode',ep:d};
@@ -203,6 +207,6 @@
     var L={semaine:'plus de '+h(e.maxSem)+' dans la semaine',jour:'une journée à plus de 10 h',moyenne:'moyenne trop haute',repos:'aucun jour de repos'};
     return h(e.hs)+' sup'+(e.limites.length?', '+L[e.limites[0].t]:e.franchi?', contingent dépassé':'');
   }
-  root.Saga={T_RECITS:T_RECITS,exemple:exemple,xpActuel:xpActuel,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
+  root.Saga={T_RECITS:T_RECITS,exemple:exemple,xpActuel:xpActuel,ouverte:ouverte,nouveau:nouveau,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.Saga;
 })(typeof window!=='undefined'?window:globalThis);

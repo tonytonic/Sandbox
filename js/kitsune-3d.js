@@ -5,9 +5,10 @@ import * as T from './vendor/three.module.min.js';import {GLTFLoader} from './ve
 export const FORMES3D=[1,2,3,4,5,6,7,8,9,10],HAUTEUR={4:.89,5:.91};
 const AXE=new T.Vector3(-.057,.087,1).normalize();   /* axe des ailes du moulin */
 /* visages relevés de face, en px (900 px = 0,30 unité autour du cou) : h lèvre du haut, b lèvre du bas, m menton, g et d les yeux [x,y,rayons], c couleur des paupières */
-const VISAGE={1:{n:[100,790,200,870,300,905,400,928,500,925,600,905,700,890,800,870],h:[293,563,333,568,402,571,476,574,540,591,608,608,654,608],b:[310,677,333,758,379,815,436,844,505,838,562,792,608,712,643,643],m:940,g:[259,313,112,88],d:[746,392,110,86],c:[250,165,47]},
-2:{n:[100,705,200,750,300,815,350,850,400,866,470,872,530,862,600,820,700,785,800,765],h:[288,522,311,551,363,559,409,563,478,563,546,580,615,588,644,583],b:[305,626,340,712,374,758,420,783,466,792,518,781,564,735,604,666,638,603],m:872,g:[268,334,102,72],d:[716,378,96,75],c:[251,162,31]},
-3:{n:[100,715,200,790,300,830,350,850,430,858,500,845,600,795,700,720,800,690],h:[276,541,304,558,379,564,459,567,522,575,591,584,631,575],b:[293,615,321,696,356,747,402,782,459,791,517,778,557,730,591,661,626,592],m:857,g:[256,332,106,76],d:[713,363,109,82],c:[244,136,17]},
+/* o : ouverture de la bouche au repos (ces modèles sont sculptés en plein rire : fermés à fond, le menton se tord) */
+const VISAGE={1:{o:.42,n:[100,790,200,870,300,905,400,928,500,925,600,905,700,890,800,870],h:[293,563,333,568,402,571,476,574,540,591,608,608,654,608],b:[310,677,333,758,379,815,436,844,505,838,562,792,608,712,643,643],m:940,g:[259,313,112,88],d:[746,392,110,86],c:[250,165,47]},
+2:{o:.34,n:[100,705,200,750,300,815,350,850,400,866,470,872,530,862,600,820,700,785,800,765],h:[288,522,311,551,363,559,409,563,478,563,546,580,615,588,644,583],b:[305,626,340,712,374,758,420,783,466,792,518,781,564,735,604,666,638,603],m:872,g:[268,334,102,72],d:[716,378,96,75],c:[251,162,31]},
+3:{o:.30,n:[100,715,200,790,300,830,350,850,430,858,500,845,600,795,700,720,800,690],h:[276,541,304,558,379,564,459,567,522,575,591,584,631,575],b:[293,615,321,696,356,747,402,782,459,791,517,778,557,730,591,661,626,592],m:857,g:[256,332,106,76],d:[713,363,109,82],c:[244,136,17]},
 4:{h:[334,633,351,644,397,650,443,641,489,652,529,652,541,650],b:[346,679,369,730,397,761,437,773,478,765,506,730,529,679],m:826,g:[296,477,72,55],d:[600,487,72,55],c:[243,143,13]},
 5:{h:[367,714,385,720,425,726,454,722,494,722,522,720,528,716],b:[379,749,396,789,419,817,448,827,476,817,499,783,519,743],m:898,g:[332,589,48,48],d:[561,589,48,48],c:[246,135,4]},
 6:{h:[357,657,386,657,420,654,452,645,483,657,524,659,541,654],b:[369,685,380,714,386,749,409,772,437,780,466,777,495,754,512,714,529,680],m:829,g:[310,498,52,40],d:[580,498,54,40],c:[236,137,47]},
@@ -49,7 +50,8 @@ export function atelier(r){
    vB=transformed;transformed.y+=aB*Bo*Ax.y;transformed.x+=aB*Bo*Ax.x;transformed.z-=aB*Bo*.12;
    vec4 cp=step(15.5,skinIndex)*(1.-step(18.5,skinIndex));float wc=dot(cp*(skinIndex-15.),skinWeight)*.34;
    float o1=sin(T*5.2-transformed.y*17.+transformed.x*9.),o2=sin(T*3.7+transformed.x*21.-transformed.y*7.);
-   transformed.z+=wc*Vt*(o1*.017+o2*.012);transformed.x+=wc*Vt*o2*.007;`)}}});const x=g.scene.userData;g.scene.updateWorldMatrix(true,true);const o3=new T.Vector3().setFromMatrixPosition(b.tete.matrixWorld),oeil=a=>({value:new T.Vector4(o3.x-.15+a[0]*e3,o3.y+.25-a[1]*e3,a[2]*e3,a[3]*e3)});levres(mail.geometry,F,o3);pli.G=oeil(F.g);pli.D=oeil(F.d);pli.P={value:new T.Color().setRGB(F.c[0]/255,F.c[1]/255,F.c[2]/255,T.SRGBColorSpace)};pli.Z={value:o3.z};{const t=Math.atan2(F.d[1]-F.g[1],F.d[0]-F.g[0]);pli.A={value:new T.Vector2(Math.sin(t),Math.cos(t))}}rac.add(g.scene);rac.visible=false;sc.add(rac);return cache[f]={rac,b,pli,p0:b.bassin.position.clone(),ad:x.ad||0,ailes:!!x.ailes,cx:b.bassin.position.x,cz:b.bassin.position.z}}
+   transformed.z+=wc*Vt*(o1*.017+o2*.012);transformed.x+=wc*Vt*o2*.007;`)}}});const x=g.scene.userData;g.scene.updateWorldMatrix(true,true);const o3=new T.Vector3().setFromMatrixPosition(b.tete.matrixWorld),oeil=a=>({value:new T.Vector4(o3.x-.15+a[0]*e3,o3.y+.25-a[1]*e3,a[2]*e3,a[3]*e3)});levres(mail.geometry,F,o3);pli.G=oeil(F.g);pli.D=oeil(F.d);pli.P={value:new T.Color().setRGB(F.c[0]/255,F.c[1]/255,F.c[2]/255,T.SRGBColorSpace)};pli.Z={value:o3.z};{const t=Math.atan2(F.d[1]-F.g[1],F.d[0]-F.g[0]);pli.A={value:new T.Vector2(Math.sin(t),Math.cos(t))};pli.R=t}   /* R : inclinaison de la tête dans le modèle, redressée à l'affichage */
+  pli.O=F.o||0;rac.add(g.scene);rac.visible=false;sc.add(rac);return cache[f]={rac,b,pli,p0:b.bassin.position.clone(),ad:x.ad||0,ailes:!!x.ailes,cx:b.bassin.position.x,cz:b.bassin.position.z}}
  function liberer(garde){for(const f in cache)if(!garde.includes(isNaN(f)?f:+f)){const k=cache[f];k.rac.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map&&o.material.map.dispose();o.material.dispose()}});sc.remove(k.rac);delete cache[f]}}
  const S=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)},mel=(a,c,k)=>a+(c-a)*k;
  /* q : t, marche, ph, vent, tour, accroupi, att{k,cote}, salut, course, parle, dort (yeux fermés), bouche (0 fermée à 1 ouverte) */
@@ -60,13 +62,19 @@ export function atelier(r){
   let tx=0,ty=-w*.10*s,hx=-w*.02+r*.02,hy=w*.05*s+Math.sin(t*.9)*.12*(1-w);const bras={G:[w*.32*s,0,-.05+r*.02,0,0],D:[-w*.32*s,0,.05-r*.02,0,0]};
   if(q.att){const k=q.att.k,arm=S(k/.38),fr=S((k-.38)/.16),rt=S((k-.72)/.28),v=(a,h)=>mel(mel(mel(0,a,arm),h,fr),0,rt);for(const[d,sg]of[['G',-1],['D',1]]){if(q.att.cote!=='X'&&q.att.cote!==d)continue;const o=bras[d];o[0]+=v(-1.75,-.55);o[1]+=v(0,-sg*.45);o[2]+=v(sg*.35,-sg*.15);o[3]+=v(-.30,-.15);o[4]+=v(1.0,1.65)}const sg=q.att.cote==='D'?1:q.att.cote==='G'?-1:0;ty+=v(-sg*.45,sg*.65);tx+=v(-.16,.28);hy-=ty*.55;hx-=tx*.5}
   if(q.salut){const k=S(q.salut);for(const[d,sg]of[['G',-1],['D',1]]){bras[d][0]-=1.35*k;bras[d][2]+=sg*.55*k;bras[d][3]-=.25*k;bras[d][4]+=1.25*k}hx-=.18*k;tx-=.10*k}
+  /* grappin. corde{g,ph} : pendu à la corde, une main après l'autre ; lasso : le bras droit fait tourner la corde au-dessus de la tête ; elan : jambes en avant (balancier, rappel) */
+  let hx2=0;
+  if(q.corde&&q.corde.g>0){const g=q.corde.g,u=q.corde.ph||0,el=q.elan||0;for(const[d,sg]of[['G',-1],['D',1]]){const m=Math.sin(u+(sg>0?0:Math.PI)),o=bras[d],c=[-2.95-.55*m,sg*.10,-sg*.15,.10-.9*Math.max(0,-m),0];for(let i=0;i<5;i++)o[i]=mel(o[i],c[i],g);
+     const z=Math.sin(u+(sg>0?Math.PI:0)),cu=mel(-.62-.50*z,-1.05-sg*.18,el),ti=mel(1.0+.45*z,.55+sg*.2,el);b['cuisse'+d].rotation.x=mel(b['cuisse'+d].rotation.x,cu,g);b['tibia'+d].rotation.x=mel(b['tibia'+d].rotation.x,ti,g)}
+    tx=mel(tx,.06,g);ty=mel(ty,Math.sin(u)*.16,g);hx2=-.42*g}
+  if(q.lasso){const g=q.lasso.g,a=q.lasso.a,o=bras.D,c=[-3.0+.28*Math.sin(a),.2*Math.cos(a),.05+.25*Math.cos(a),0,0];for(let i=0;i<5;i++)o[i]=mel(o[i],c[i],g);ty+=.14*Math.sin(a)*g;hx2-=.30*g}
   for(const d of['G','D']){const o=bras[d];eul('bras'+d,o[0],o[1],o[2]);eul('avant'+d,o[3],0,0);eul('main'+d,o[4],0,0)}
   eul('torse',tx,ty,0);
   /* la tête : elle regarde autour, s'arrête, repart ; elle hoche quand il parle */
-  const al=(n,g)=>{const v=Math.sin(n*127.1+g*311.7)*43758.5453;return v-Math.floor(v)},vg=(g,d)=>{const p=t/d+g*.37,n=Math.floor(p),k=S((p-n)/.28);return mel(al(n-1,g),al(n,g),k)*2-1},lib=(1-w*.55)*(q.att?.25:1),pa=q.parle||0;
-  hy+=vg(1,1.9)*.34*lib;hx+=vg(2,2.3)*.13*lib+pa*Math.sin(t*7.3)*.07;const hz=vg(3,2.7)*.15*lib+pa*Math.sin(t*3.9)*.06;eul('machoire');eul('tete',hx,hy,hz);
+  const al=(n,g)=>{const v=Math.sin(n*127.1+g*311.7)*43758.5453;return v-Math.floor(v)},vg=(g,d)=>{const p=t/d+g*.37,n=Math.floor(p),k=S((p-n)/.28);return mel(al(n-1,g),al(n,g),k)*2-1},lib=(1-w*.55)*(q.att||q.corde||q.lasso?.25:1),pa=q.parle||0;
+  hx+=hx2;hy+=vg(1,1.9)*.34*lib;hx+=vg(2,2.3)*.13*lib+pa*Math.sin(t*7.3)*.07;const hz=vg(3,2.7)*.15*lib+pa*Math.sin(t*3.9)*.06;eul('machoire');eul('tete',hx,hy,hz+(K.pli?K.pli.R:0));
   /* la bouche : fermée au repos ; elle s'ouvre quand il parle, rit, attaque ou court */
-  if(K.pli&&K.pli.B){const sy=Math.pow(.5+.5*Math.sin(t*15+Math.sin(t*4.7)*2.2),.8)*(.55+.45*Math.sin(t*6.1+1)*Math.sin(t*2.3));let ou=.04+.04*Math.sin(t*1.7)*Math.sin(t*.6);ou=Math.max(ou,pa*(.10+.85*Math.max(0,sy)));if(q.salut)ou=Math.max(ou,q.salut*(1-pa*.75)*(.78+.2*Math.sin(t*9)));if(q.att){const k=q.att.k;ou=Math.max(ou,.95*S((k-.2)/.2)*(1-S((k-.7)/.25)))}ou=Math.max(ou,cr*(.30+.12*Math.sin(t*8)));if(q.bouche!==undefined)ou=q.bouche;K.pli.B.value=.97*(1-Math.min(1,ou));
+  if(K.pli&&K.pli.B){const sy=Math.pow(.5+.5*Math.sin(t*15+Math.sin(t*4.7)*2.2),.8)*(.55+.45*Math.sin(t*6.1+1)*Math.sin(t*2.3));let ou=.04+.04*Math.sin(t*1.7)*Math.sin(t*.6);ou=Math.max(ou,pa*(.10+.85*Math.max(0,sy)));if(q.salut)ou=Math.max(ou,q.salut*(1-pa*.75)*(.78+.2*Math.sin(t*9)));if(q.att){const k=q.att.k;ou=Math.max(ou,.95*S((k-.2)/.2)*(1-S((k-.7)/.25)))}ou=Math.max(ou,cr*(.30+.12*Math.sin(t*8)));if(q.bouche!==undefined)ou=q.bouche;ou=K.pli.O+(1-K.pli.O)*Math.min(1,ou);K.pli.B.value=.97*(1-Math.min(1,ou));
    const n=Math.floor(t/2.6),u=t-n*2.6-al(n,7)*1.4,cli=v=>v>0&&v<.24?Math.sin(v/.24*Math.PI):0;K.pli.C.value=q.dort?1:Math.min(1,1.25*Math.max(cli(u),al(n,8)>.65?cli(u-.32):0))}
   const v=q.vent===undefined?w*.5:q.vent;
   /* la cape : une vague descend le long du tissu, plus ample quand il marche ou qu'il y a du vent ; les plis fins sont dans le shader */
@@ -75,10 +83,14 @@ export function atelier(r){
   if(K.pli){K.pli.T.value=t;K.pli.V.value=.6+.7*cv}
   eul('queue1',0,Math.sin(t*2.6)*.14,0);eul('queue2',0,Math.sin(t*2.6-.7)*.20,Math.sin(t*2)*.05);eul('queue3',Math.sin(t*2.2)*.08,Math.sin(t*2.6-1.4)*.26,0);
   if(K.ailes){const f=Math.sin(t*(q.salut?7:3.2))*(.16+.22*(q.salut||0)+.12*v);eul('ailG',0,-.22+f,f*.25);eul('ailD',0,.22-f,-f*.25)}
-  const a=q.tour||0;K.rac.rotation.set(0,a,0);K.rac.position.set(-K.cx*Math.cos(a)-(K.cz-.12)*Math.sin(a),0,K.cx*Math.sin(a)-(K.cz-.12)*Math.cos(a))}
+  const a=q.tour||0;if(q.roule||q.salto){const y0=q.pivot===undefined?.5:q.pivot;K.rac.quaternion.setFromAxisAngle(ZZ,q.roule||0).multiply(QT.setFromAxisAngle(YY,a)).multiply(QT.setFromAxisAngle(XX,q.salto||0));VT.set(K.cx,y0,K.cz-.12).applyQuaternion(K.rac.quaternion);K.rac.position.set(-VT.x,y0-VT.y,-VT.z)}
+  else{K.rac.rotation.set(0,a,0);K.rac.position.set(-K.cx*Math.cos(a)-(K.cz-.12)*Math.sin(a),0,K.cx*Math.sin(a)-(K.cz-.12)*Math.cos(a))}}
+ const XX=new T.Vector3(1,0,0),YY=new T.Vector3(0,1,0),ZZ=new T.Vector3(0,0,1),QT=new T.Quaternion(),VT=new T.Vector3();
+ /* où est la main à l'image (-1..1), pour y accrocher la corde */
+ function main(f,d){const K=cache[f];if(!K||!K.b)return null;K.rac.updateMatrixWorld(true);K.b['main'+d].getWorldPosition(VT).project(cam);return[VT.x,VT.y]}
  const PIED=.5-.58/V;
  function eclairer(l){cle.color.setHex(l.c);cle.intensity=l.i;contre.color.setHex(l.k);contre.intensity=l.j;sc.environmentIntensity=l.e}
- return{V,PIED,scene:sc,cam,charger,monstre,liberer,pret:f=>!!cache[f],eclairer,
+ return{V,PIED,scene:sc,cam,main,charger,monstre,liberer,pret:f=>!!cache[f],eclairer,
   preparer(f,q){const K=cache[f];if(!K)return false;for(const g in cache)cache[g].rac.visible=g===String(f);pose(K,q);return true},
   async chauffer(f){const K=cache[f];if(!K)return;K.rac.visible=true;try{await r.compileAsync(sc,cam)}catch(e){}}}}
 /* La Saga : Kitsune dans son propre canevas transparent */

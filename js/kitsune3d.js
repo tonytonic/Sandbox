@@ -415,18 +415,26 @@ function renardScene(img, centre, D){
   const px = new THREE.Group(); D.scene.add(px);
   const majPx = () => px.scale.set(2 / innerWidth, 2 / innerHeight, 1); majPx(); addEventListener('resize', majPx);
   const versPx = (x, y) => new THREE.Vector2(x * innerWidth / 2, y * innerHeight / 2);
-  const corde = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xe2bf86, transparent: true, depthTest: false, depthWrite: false }));
-  corde.renderOrder = 6; corde.visible = false; px.add(corde);
+  const NC = 26, cordeTex = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#d9b077'; x.fillRect(0, 0, 32, 16);
+    x.strokeStyle = '#7a4f22'; x.lineWidth = 4; for (let i = -1; i < 3; i++) { x.beginPath(); x.moveTo(i * 16, 16); x.lineTo(i * 16 + 14, 0); x.stroke(); } x.fillStyle = 'rgba(255,244,214,.55)'; x.fillRect(0, 3, 32, 4); x.fillStyle = 'rgba(50,26,8,.55)'; x.fillRect(0, 0, 32, 2); x.fillRect(0, 14, 32, 2);
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const cordeGeo = new THREE.BufferGeometry(); cordeGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NC * 6), 3)); cordeGeo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(NC * 4), 2));
+  { const ix = []; for (let i = 0; i < NC - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); cordeGeo.setIndex(ix); }
+  const corde = new THREE.Mesh(cordeGeo, new THREE.MeshBasicMaterial({ map: cordeTex, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false }));
+  corde.frustumCulled = false; corde.renderOrder = 6; corde.visible = false; px.add(corde);
   const crochetTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    x.strokeStyle = '#d7dde6'; x.lineCap = 'round'; x.lineWidth = 7; x.beginPath(); x.moveTo(32, 60); x.lineTo(32, 18); x.stroke();
-    x.lineWidth = 6; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(32, 22); x.quadraticCurveTo(32 + 22 * s, 22, 32 + 20 * s, 6); x.stroke(); }
-    x.beginPath(); x.moveTo(32, 22); x.lineTo(32, 4); x.stroke();
+    x.lineCap = 'round'; for (const [coul, plus] of [['#141a24', 7], ['#aab6c8', 0]]) { x.strokeStyle = coul; x.lineWidth = 7 + plus; x.beginPath(); x.moveTo(32, 56); x.lineTo(32, 10); x.stroke();
+      x.lineWidth = 6 + plus; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(32, 28); x.quadraticCurveTo(32 + 23 * s, 28, 32 + 20 * s, 9); x.stroke(); } }
     x.strokeStyle = '#7d8796'; x.lineWidth = 3; x.beginPath(); x.arc(32, 58, 5, 0, 6.3); x.stroke();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const crochet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: crochetTex, transparent: true, depthTest: false, depthWrite: false }));
   crochet.renderOrder = 7; crochet.visible = false; px.add(crochet);
-  function tracerCorde(a, b, ep){ const d = b.clone().sub(a), L = d.length(); corde.visible = L > 1; corde.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
-    corde.scale.set(L, ep, 1); corde.rotation.z = Math.atan2(d.y, d.x); }
+  /* une vraie corde tressée qui suit une courbe : L = liste de points (pixels), ep = épaisseur */
+  function tracerCorde(L, ep){ const p = cordeGeo.attributes.position, u = cordeGeo.attributes.uv; let tot = 0; const cum = [0]; for (let i = 1; i < L.length; i++) cum.push(tot += Math.hypot(L[i].x - L[i - 1].x, L[i].y - L[i - 1].y));
+    corde.visible = tot > 2; if (!corde.visible) return; const Q = []; for (let i = 0, j = 0; i < NC; i++) { const s = tot * i / (NC - 1); while (j < L.length - 2 && cum[j + 1] < s) j++; const k = (s - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]); Q.push([L[j].x + (L[j + 1].x - L[j].x) * k, L[j].y + (L[j + 1].y - L[j].y) * k]); }
+    for (let i = 0; i < NC; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(NC - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * ep / 2, ny = dx / l * ep / 2;
+      p.setXYZ(i * 2, Q[i][0] + nx, Q[i][1] + ny, 0); p.setXYZ(i * 2 + 1, Q[i][0] - nx, Q[i][1] - ny, 0); const s = tot * i / (NC - 1) / (ep * 2.2); u.setXY(i * 2, s, 1); u.setXY(i * 2 + 1, s, 0); }
+    p.needsUpdate = u.needsUpdate = true; }
   const anneauTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
     const g = x.createRadialGradient(64, 64, 40, 64, 64, 62); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(255,240,190,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
@@ -444,28 +452,29 @@ function renardScene(img, centre, D){
   texture(palier).then(montre); setTimeout(() => prepare3(palier), 700);                       // Fox s'affiche d'abord, la 3D arrive ensuite
 
   /* Chemins de chaque décor (0..1 dans l'image, de gauche à droite et de haut en bas).
-     balade : promenade ; avant : jusqu'au pied de la falaise ; pied → haut : grappin ; apres : jusqu'au château. */
+     balade : promenade ; avant : jusqu'au bord de l'eau (pied) ; pied → mur : balancier au-dessus de l'eau ;
+     mur → haut : escalade de la paroi entre les cascades ; apres : jusqu'au château. */
   const CHEMINS = {
     'fox-bg-noel': { balade: [[.42, .80], [.60, .78], [.52, .72], [.40, .76], [.58, .70], [.47, .83], [.64, .82], [.36, .82]],
-                     avant: [[.56, .72], [.60, .65]], pied: [.61, .615], haut: [.72, .355], apres: [[.72, .30]] },   // grappin lancé du bord du lac jusqu'en haut de la falaise : il traverse au-dessus de l'eau, accroché à la corde
+                     avant: [[.56, .72], [.58, .65]], pied: [.585, .615], mur: [.555, .452], haut: [.545, .337], apres: [[.62, .325], [.71, .305]] },
     'fox-bg':      { balade: [[.42, .80], [.58, .78], [.50, .70], [.38, .74], [.56, .66], [.46, .84], [.62, .82]],
-                     avant: [[.52, .64], [.55, .56], [.62, .51]], pied: [.70, .44], haut: [.70, .32], apres: [[.68, .27]] },
+                     avant: [[.52, .64]], pied: [.575, .582], mur: [.545, .428], haut: [.54, .336], apres: [[.62, .322], [.67, .29]] },
     'fox-bg-2':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.62, .66], [.46, .86], [.66, .80]],
-                     avant: [[.56, .66], [.62, .60], [.70, .55], [.78, .48]], pied: [.78, .45], haut: [.76, .35], apres: [[.73, .29]] },
+                     avant: [[.55, .67]], pied: [.565, .618], mur: [.525, .468], haut: [.53, .380], apres: [[.61, .366], [.665, .335]] },
     'fox-bg-3':    { balade: [[.42, .82], [.56, .76], [.48, .70], [.60, .66], [.44, .86], [.64, .80]],
                      avant: [[.52, .64], [.58, .57], [.64, .52]], apres: [[.70, .48]] },
     'fox-bg-4':    { balade: [[.42, .82], [.56, .76], [.50, .70], [.38, .76], [.58, .66], [.46, .86], [.64, .80]],
-                     avant: [[.56, .64], [.62, .57], [.68, .48]], pied: [.74, .42], haut: [.74, .31], apres: [[.73, .26]] },
+                     avant: [[.53, .66]], pied: [.555, .608], mur: [.535, .470], haut: [.535, .377], apres: [[.61, .365], [.665, .325]] },
   };
   const chemin = () => { const n = ((D.src() || '').split('/').pop() || '').split('?')[0].replace(/\.[a-z]+$/i, '').toLowerCase(); return CHEMINS[n] || CHEMINS['fox-bg']; };
   const P = (a, x = {}) => Object.assign({ u: a[0], v: a[1] }, x);
   const pos = { u: .5, v: .8 }; let cible = null, attente = 1.5, dir = 1, vitesse = .055, file = [], balades = 0, action = null, visite = 0;
   function voyage(){
     const c = chemin(), aller = c.avant.map(a => P(a)), retour = [];
-    if (c.pied) { aller.push(P(c.pied, { grappin: 'monte', vers: c.haut })); }
+    if (c.pied) { aller.push(P(c.pied, { grappin: 'monte', mur: c.mur, vers: c.haut })); }
     c.apres.forEach((a, i) => aller.push(P(a, i === c.apres.length - 1 ? { pause: rnd(9, 14), chateau: true } : {})));
     c.apres.slice(0, -1).reverse().forEach(a => retour.push(P(a)));
-    if (c.pied) retour.push(P(c.haut, { grappin: 'descend', vers: c.pied }));
+    if (c.pied) retour.push(P(c.haut, { grappin: 'descend', mur: c.mur, vers: c.pied }));
     c.avant.slice().reverse().forEach(a => retour.push(P(a)));
     retour.push(P(c.balade[0], { pause: rnd(3, 6) }));
     /* on part de l'étape du trajet la plus proche (pas de retour en arrière) */
@@ -538,36 +547,65 @@ function renardScene(img, centre, D){
   verifierPalier();
 
   /* ── grappin : il lance le crochet en haut de la falaise, grimpe à la corde (ou redescend en rappel) ── */
-  function grappin(de, vers, monte){ const L = Math.hypot(vers[0] - de.u, vers[1] - de.v);
-    action = { t: 0, de: { u: de.u, v: de.v }, a: { u: vers[0], v: vers[1] }, monte, dureeG: (monte ? 2.4 : 1.4) + L * 9,
-               zde: D.profondeur(de.u, de.v), za: D.profondeur(vers[0], vers[1]) }; }
-  const lisse = x => x * x * (3 - 2 * x);
+  const lisse = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+  function grappin(de, mur, vers, monte){ const h = monte ? vers : [de.u, de.v], b = monte ? [de.u, de.v] : vers, pt = q => ({ u: q[0], v: q[1], z: D.profondeur(q[0], q[1]) });
+    action = { t: 0, monte, B: pt(b), M: pt(mur), H: pt(h), z: 0, vu: {} };
+    /* le pied, le mur et le sommet restent à des profondeurs qui se suivent, même si l'image a un objet à cet endroit */
+    const cov = D.U.uCover.value; action.sous = Math.min(.6, (.10 * G3 * cov.y / 2 * .80) / Math.max(.02, action.M.v - action.H.v));   // fraction de la paroi qu'occupe son corps : il s'accroche sous le bord
+    action.M.z = Math.min(action.M.z, action.B.z); action.H.z = Math.min(action.H.z, action.M.z); action.z = monte ? action.B.z : action.H.z; }
+  /* début de chaque temps, en secondes */
+  const TM = { face: 0, lasso: .5, lance: 1.7, croche: 2.2, saute: 2.75, mur: 4.05, tire: .52, n: 5 }; TM.haut = TM.mur + .25 + TM.n * TM.tire; TM.pose = TM.haut + .85; TM.fin = TM.pose + 1.0;
+  const TD = { face: 0, part: .75, bond: .74, n: 3 }; TD.mur = TD.part + TD.n * TD.bond; TD.saute = TD.mur + .3; TD.sol = TD.saute + 1.3; TD.fin = TD.sol + .9;
+  const entre2 = (a, b, k) => { pos.u = a.u + (b.u - a.u) * k; pos.v = a.v + (b.v - a.v) * k; action.z = a.z + (b.z - a.z) * k; };
+  const poussiere = (n, f = 1) => { action.nuage = { n, f }; };
+  const une = (A, nom, f) => { if (!A.vu[nom]) { A.vu[nom] = 1; f(); } };
+  /* renvoie la pose et la corde du moment, et déplace Kitsune ; null quand c'est fini */
+  function joueGrappin(A, t){
+    const T = A.t, cote = A.M.u >= A.B.u ? 1 : -1, dos = cote * (Math.PI - .5), g = { tour: dos, vent: .5, vise: 0, corde: null };
+    if (A.monte) { const X = TM;
+      if (T < X.saute) { entre2(A.B, A.M, 0); const k = part(T, X.lasso, X.lance);
+        g.vise = .30 * lisse(part(T, X.lasso + .5, X.lance + .2));
+        if (T < X.lance) { A.ang = 5 * k + 11 * k * k; g.lasso = { g: lisse(part(T, X.lasso - .3, X.lasso + .15)), a: A.ang }; g.plie = .12 * lisse(k); g.vent = .4 + .5 * k; if (T > X.lasso - .1) g.mode = 'lasso'; }
+        else if (T < X.croche) { g.att = { k: .3 + .5 * part(T, X.lance, X.croche), cote: 'D' }; g.mode = 'vol'; g.k = part(T, X.lance, X.croche); }
+        else { une(A, 'croche', () => { A.eclat = 1; }); const q = part(T, X.croche, X.saute); g.mode = 'tendu'; g.mou = 1 - lisse(q * 1.6); g.corde = { g: lisse(q * 2), ph: 0 }; g.elan = .15; g.plie = .5 * Math.sin(Math.PI * part(q, .25, 1)); g.pieds = 1 - lisse(q * 2); } }
+      else if (T < X.mur) { const k = part(T, X.saute, X.mur), e = lisse(k); entre2(A.B, A.M, e); pos.v -= .030 * Math.sin(Math.PI * k) * (1 - .4 * k);   // balancier : il s'envole, passe au-dessus de l'eau, arrive les pieds en avant
+        if (k < .05) une(A, 'saut', () => poussiere(9)); g.mode = 'tendu'; g.corde = { g: 1, ph: 0 }; g.elan = lisse(k * 2.2); g.roule = cote * (.10 - .62 * Math.sin(Math.PI * Math.min(1, k * 1.05)) * Math.cos(Math.PI * k * .9)) ; g.pivot = 1.05; g.vent = 1.5; g.air = 1; g.vise = .12; }
+      else if (T < X.haut) { une(A, 'mur', () => { poussiere(14, 1.2); A.choc = 1; }); const x = Math.max(0, T - X.mur - .25) / X.tire, n = Math.min(X.n - 1, Math.floor(x)), f = Math.min(1, x - n), k = (n + lisse(Math.min(1, f / .72))) / X.n;   // une traction, un temps d'arrêt, une traction…
+        entre2(A.M, A.H, k * (1 - A.sous)); g.mode = 'tendu'; g.corde = { g: 1, ph: (n + lisse(f)) * Math.PI + Math.PI / 2 }; g.elan = Math.max(0, 1 - (T - X.mur) * 3); g.roule = Math.sin((n + lisse(f)) * Math.PI) * .10 + Math.sin(t * 2.3) * .03; g.pivot = 1.05; g.vent = .75; g.air = 1; g.vise = .10;
+        if (f > .1 && x > 0) une(A, 'pas' + n, () => poussiere(4, .7)); if (n >= 3 && g.pieds === undefined) g.pieds = 0; }
+      else if (T < X.pose) { const k = part(T, X.haut, X.pose), s0 = 1 - A.sous, a = { u: A.M.u + (A.H.u - A.M.u) * s0, v: A.M.v + (A.H.v - A.M.v) * s0, z: A.H.z }; entre2(a, A.H, lisse(k)); pos.v -= .045 * Math.sin(Math.PI * Math.pow(k, 1.25));   // il se hisse et passe le bord en salto
+        g.corde = { g: 1 - lisse(k * 3), ph: Math.PI / 2 }; g.mode = k < .22 ? 'tendu' : 'pose'; g.salto = 2 * Math.PI * lisse(part(k, .12, .92)); g.plie = .75 * Math.sin(Math.PI * k); g.tour = dos; g.vent = 1.6; g.air = 1; g.vise = 0; }
+      else { une(A, 'pose', () => { poussiere(16, 1.2); humeur.ecrase = 1; M3.salut = 1.5; }); entre2(A.H, A.H, 0); const k = part(T, X.pose, X.fin); g.tour = cote * -.25; g.plie = .7 * Math.exp(-(T - X.pose) * 7); g.mode = k < .5 ? 'retour' : 'range'; g.k = lisse(k * 2); g.vent = .6; }
+      if (T >= X.fin) return null; }
+    else { const X = TD;
+      if (T < X.part) { entre2(A.H, A.H, 0); const k = part(T, .1, X.part); g.mode = 'pose'; g.corde = { g: lisse(k * 1.5), ph: Math.PI / 2 }; g.elan = lisse(k * 2 - 1); g.plie = .45 * lisse(k); g.pieds = 1 - k; une(A, 'croche', () => { A.eclat = 1; }); if (k > .3) g.mode = 'tendu'; }
+      else if (T < X.mur) { const x = (T - X.part) / X.bond, n = Math.min(X.n - 1, Math.floor(x)), f = Math.min(1, x - n), e = n + (f < .16 ? 0 : lisse((f - .16) / .84)); entre2(A.H, A.M, e / X.n);          // rappel : il pousse sur la roche, s'écarte, retombe plus bas
+        const ec = Math.sin(Math.PI * part(f, .1, 1)); A.z += .05 * ec; pos.u += cote * -.016 * ec; g.mode = 'tendu'; g.corde = { g: 1, ph: Math.PI / 2 }; g.elan = 1 - .5 * ec; g.plie = f < .16 ? .5 : 0; g.roule = cote * .22 * ec; g.pivot = 1.05; g.vent = .5 + 1.2 * ec; g.air = 1; if (n < 9) une(A, 'b' + n, () => poussiere(9)); }
+      else if (T < X.saute) { une(A, 'mur', () => poussiere(9)); entre2(A.M, A.M, 0); g.mode = 'tendu'; g.corde = { g: 1, ph: Math.PI / 2 }; g.elan = 1; g.plie = .5 * part(T, X.mur, X.saute); g.air = 1; g.tour = -cote * .6; }
+      else if (T < X.sol) { const k = part(T, X.saute, X.sol); entre2(A.M, A.B, lisse(k)); pos.v -= .034 * Math.sin(Math.PI * k); g.mode = k < .82 ? 'tendu' : 'lache'; g.corde = { g: 1 - lisse(part(k, .8, 1)), ph: Math.PI / 2 }; g.elan = lisse(k * 2.5); g.roule = -cote * (.10 - .55 * Math.sin(Math.PI * Math.min(1, k * 1.05)) * Math.cos(Math.PI * k * .9)); g.pivot = 1.05; g.vent = 1.5; g.air = 1; g.tour = -cote * .6; }
+      else { une(A, 'sol', () => { poussiere(16, 1.2); humeur.ecrase = 1; M3.salut = 1.2; }); entre2(A.B, A.B, 0); const k = part(T, X.sol, X.fin); g.tour = -cote * .25; g.plie = .7 * Math.exp(-(T - X.sol) * 7); g.mode = k < .7 ? 'retour' : 'range'; g.k = lisse(k / .7); g.vent = .6; }
+      if (T >= X.fin) return null; }
+    return g; }
 
+  let gros = 0;
   let ph = 0, marche = 0, regard = 0, regardC = 0, regardT = 2, zLisse = -1;
   D.hooks.push((t, d) => {
     if (!forme) { renard.visible = ombre.visible = false; zone.style.display = 'none'; return; }
     renard.visible = ombre.visible = true; zone.style.display = '';
     if (humeur.parle > 0) humeur.parle -= d;
-    let bouge = false, grimpe = 0, penche = 0, lanceur = null;
+    let bouge = false, grimpe = 0, penche = 0, G = null;
     const enVisite = !cible && attente > 0 && visite > 0;
     if (visite > 0) visite -= d;
     /* comportement */
     if (action) {
-      const A = action; A.t += d;
-      const tCorde = A.monte ? 1.4 : .3, fin = tCorde + A.dureeG;
-      dir = A.a.u >= A.de.u ? 1 : -1;
-      if (A.monte && A.t < .5) { penche = -.12 * lisse(A.t / .5) * dir; }                        // prend son élan
-      else if (A.t < tCorde) { penche = .1 * dir; lanceur = A.monte ? lisse((A.t - .5) / .9) : 1; }   // lance le crochet
-      else if (A.t < fin) { const k = lisse((A.t - tCorde) / A.dureeG); pos.u = A.de.u + (A.a.u - A.de.u) * k; pos.v = A.de.v + (A.a.v - A.de.v) * k;
-        grimpe = 1; bouge = true; lanceur = 1; }
-      else if (A.t < fin + .5) { lanceur = 1; A.rentre = (A.t - fin) / .5; }                        // ramène la corde
-      else { action = null; corde.visible = crochet.visible = false; pos.u = A.a.u; pos.v = A.a.v; suivant(); }
-      A.lanceur = lanceur;
+      const A = action; A.t += d; dir = A.M.u >= A.B.u ? 1 : -1; G = joueGrappin(A, t);
+      if (!G) { const f = A.monte ? A.H : A.B; pos.u = f.u; pos.v = f.v; action = null; corde.visible = crochet.visible = false; suivant(); }
+      else { grimpe = G.corde && G.corde.g > .5 ? 1 : 0; bouge = !!G.air; }
     } else if (!evo && humeur.parle <= 0) {
       if (!cible) { attente -= d; if (attente <= 0) suivant(); }
       else { const du = cible.u - pos.u, dv = cible.v - pos.v, L = Math.hypot(du, dv * 1.6);
         if (L < .004) { const c = cible; cible = null;
-          if (c.grappin) grappin(c, c.vers, c.grappin === 'monte');
+          if (c.grappin) grappin(c, c.mur, c.vers, c.grappin === 'monte');
           else if (c.pause !== undefined) { attente = c.pause; if (c.chateau) { visite = c.pause; humeur.saut = 1; M3.salut = 2.6; } }
           else if (file.length) cible = file.shift();
           else attente = rnd(2, 7); }
@@ -595,19 +633,20 @@ function renardScene(img, centre, D){
     else if (R.ail === 1) bat = Math.sin(t * 1.6) * .05 + Math.sin(ph) * .05 * marche + (grimpe ? Math.sin(ph) * .12 : 0) + (humeur.parle > 0 ? Math.sin(t * 5) * .08 : 0);
     U.uBat.value = bat;
     U.uQueue.value = t * (marche > .5 ? 6 : humeur.parle > 0 || enVisite ? 8 : 2.6);
-    U.uPenche.value = penche + (grimpe ? Math.sin(ph) * .06 : 0);
+    U.uPenche.value = (G && G.roule ? G.roule : penche) + (grimpe ? Math.sin(ph) * .06 : 0);
     /* caméra : quand Kitsune s'éloigne (château, falaise), elle zoome doucement et le suit */
     /* profondeur de Kitsune : pendant le grappin, de la falaise au bord (sans regarder l'eau ou le panneau en dessous) ;
        en marchant, lissée pour qu'un objet du premier plan (panneau, cadeau) ne le fasse pas grossir d'un coup */
     let zb = D.profondeur(pos.u, pos.v);
-    if (action) { const A = action, L = Math.hypot(A.a.u - A.de.u, A.a.v - A.de.v) || 1, k = Math.min(1, Math.hypot(pos.u - A.de.u, pos.v - A.de.v) / L); zb = A.zde + (A.za - A.zde) * k; }
+    if (action) zb = action.z;
     zLisse = zLisse < 0 || action ? zb : zLisse + (zb - zLisse) * Math.min(1, d * 1.5);
-    const z = zLisse, base = .07 + Math.pow(z, 1.5) * .5;
-    { const cm = D.U.uCam.value, cov = D.U.uCover.value, Z = Math.min(2.4, Math.max(1, .3 / base));
+    const z = zLisse, petit = .07 + Math.pow(z, 1.5) * .5;
+    gros += ((action ? 1 : 0) - gros) * Math.min(1, d * 1.6); const base = petit + gros * Math.max(0, .10 - petit);   // sur la paroi il est loin : on l'agrandit un peu pour bien le voir
+    { const cm = D.U.uCam.value, cov = D.U.uCover.value, Z = Math.min(action ? 3 : 2.4, Math.max(1, (action ? .33 : .3) / base)), vit = action ? 2.4 : 1.2, vise = action && G ? G.vise || 0 : 0;
       cm.z += (Z - cm.z) * Math.min(1, d * .8);
       const hx = .5 * cov.x / cm.z, hy = .5 * cov.y / cm.z;
-      const cx = cm.z > 1.01 ? Math.min(1 - hx, Math.max(hx, pos.u)) : .5, cy = cm.z > 1.01 ? Math.min(1 - hy, Math.max(hy, 1 - pos.v + .2 * cov.y / cm.z)) : .5;
-      cm.x += (cx - cm.x) * Math.min(1, d * 1.2); cm.y += (cy - cm.y) * Math.min(1, d * 1.2); }
+      const cx = cm.z > 1.01 ? Math.min(1 - hx, Math.max(hx, pos.u + (action ? (action.H.u - pos.u) * vise : 0))) : .5, cy = cm.z > 1.01 ? Math.min(1 - hy, Math.max(hy, 1 - pos.v - (action ? (action.H.v - pos.v) * vise : 0) + (action ? .1 : .2) * cov.y / cm.z)) : .5;
+      cm.x += (cx - cm.x) * Math.min(1, d * vit); cm.y += (cy - cm.y) * Math.min(1, d * vit); }
     /* place à l'écran, taille selon la distance */
     const ec = D.ecran(pos.u, pos.v, z);
     const h = base * ec.s, w = h * forme.asp * ASP();
@@ -617,13 +656,13 @@ function renardScene(img, centre, D){
       if (M3.salut > 0) M3.salut -= d;
       if (pretM) {
         const parle = humeur.parle > 0 ? Math.min(1, humeur.parle * 4) : 0;
-        let but = grimpe ? .55 * dir : action ? .8 * dir : bouge && M3.cap !== undefined ? M3.cap : parle || M3.salut > 0 ? 0 : .32 * dir;
+        let but = G ? G.tour : bouge && M3.cap !== undefined ? M3.cap : parle || M3.salut > 0 ? 0 : .32 * dir;
         if (evo) but = 0;
         let e = (but - M3.ang) % (2 * Math.PI); if (e > Math.PI) e -= 2 * Math.PI; if (e < -Math.PI) e += 2 * Math.PI; M3.ang += e * Math.min(1, d * 5);
-        const sl = M3.salut > 0 ? Math.min(1, M3.salut * 2.5) * (.85 + .15 * Math.sin(t * 9)) : 0, A = action;
-        const q = { t, ph, marche: grimpe ? .75 : marche, tour: M3.ang + (evo ? evo.tour : 0), parle, vent: grimpe ? 1.1 : evo ? 1.2 : .3 + marche * .7, accroupi: saut > 0 ? Math.min(.5, saut * 4) : 0,
-          salut: Math.max(sl, grimpe ? .95 : 0, evo && evo.t > 5.4 && evo.t < 9 ? 1 : 0, parle * (.16 + .14 * Math.sin(t * 3.1))) };
-        if (A && A.monte && A.t < 1.4) q.att = { k: Math.min(1, A.t / 1.4), cote: 'D' };
+        const sl = M3.salut > 0 ? Math.min(1, M3.salut * 2.5) * (.85 + .15 * Math.sin(t * 9)) : 0;
+        const q = { t, ph, marche: G ? 0 : marche, tour: M3.ang + (evo ? evo.tour : 0), parle, vent: G ? G.vent : evo ? 1.2 : .3 + marche * .7, accroupi: G ? G.plie || 0 : saut > 0 ? Math.min(.5, saut * 4) : 0,
+          salut: Math.max(sl, G ? G.salut || 0 : 0, evo && evo.t > 5.4 && evo.t < 9 ? 1 : 0, parle * (.16 + .14 * Math.sin(t * 3.1))) };
+        if (G) { q.corde = G.corde; q.lasso = G.lasso; q.elan = G.elan; q.roule = G.roule; q.salto = G.salto; q.pivot = G.pivot; q.att = G.att; }
         if (!rendre3(p, q)) M3.etat[p] = 3;
         const c = h * G3 * M3.a.V / (HAUTEUR[p] || 1); M3.mesh.position.set(ec.x, ec.y + saut * 2 + lev, 0); M3.mesh.scale.set(c * ASP(), c, 1);
         /* trop lent pendant un moment : image plus petite, puis retour au dessin */
@@ -636,21 +675,23 @@ function renardScene(img, centre, D){
     renard.position.set(ec.x, ec.y + saut * 2 + lev, 0); renard.scale.set(w, h, 1);
     if (evo && evo.t > 1.2 && evo.t < 5.4) U.uFlip.value = Math.cos(evo.tour) >= 0 ? Math.max(.08, Math.abs(Math.cos(evo.tour))) : -Math.max(.08, Math.abs(Math.cos(evo.tour)));
     else U.uFlip.value += ((dir > 0 ? 1 : -1) - U.uFlip.value) * Math.min(1, d * 8);
-    U.uPh.value = ph; U.uMarche.value = grimpe ? .8 : marche; U.uT.value = t; U.uEcrase.value = humeur.ecrase;
-    ombre.visible = !grimpe; ombre.position.set(ec.x, ec.y + h * .01, 0); ombre.scale.set(w * .9, h * .1, 1); ombre.material.opacity = .45 * Math.max(0, 1 - saut * 4 - lev * 5);
+    U.uPh.value = ph; U.uMarche.value = grimpe ? .8 : G ? 0 : marche; U.uT.value = t; U.uEcrase.value = humeur.ecrase;
+    ombre.visible = !(G && G.air); ombre.position.set(ec.x, ec.y + h * .01, 0); ombre.scale.set(w * .9, h * .1, 1); ombre.material.opacity = .45 * Math.max(0, 1 - saut * 4 - lev * 5);
     /* corde et grappin */
-    if (action && action.lanceur !== null && action.lanceur !== undefined) {
-      const A = action, zh = D.profondeur(A.monte ? A.a.u : A.de.u, A.monte ? A.a.v : A.de.v);
-      const haut = A.monte ? A.a : A.de, eh = D.ecran(haut.u, haut.v - .012, zh), ancre = versPx(eh.x, eh.y);
-      const main = versPx(ec.x + w * .22 * (dir > 0 ? 1 : -1), ec.y + h * .72);
-      let bout = ancre;
-      if (A.monte && A.lanceur < 1) { const k = A.lanceur; bout = main.clone().lerp(ancre, k); bout.y += Math.sin(k * Math.PI) * 60; }   // vol du crochet en arc
-      if (A.rentre !== undefined) bout = ancre.clone().lerp(main, A.rentre);
-      const ep = Math.max(2.5, h * innerHeight * .014);
-      tracerCorde(main, bout, ep); crochet.visible = true; crochet.position.set(bout.x, bout.y, 0);
-      const ch = Math.max(12, h * innerHeight * .09); crochet.scale.set(ch, ch, 1);
-      crochet.rotation.z = Math.atan2(bout.y - main.y, bout.x - main.x) - Math.PI / 2;
-    }
+    if (action && G) { const A = action, eh = D.ecran(A.H.u, A.H.v - .006, A.H.z), ancre = versPx(eh.x, eh.y), hp = h * innerHeight / 2, p3 = ok3(forme.p), V2 = THREE.Vector2;
+      const mainDe = c => { const m = p3 && M3.a.main(forme.p, c); return m ? versPx(M3.mesh.position.x + m[0] * .5 * M3.mesh.scale.x, M3.mesh.position.y + (m[1] * .5 + .5 - M3.a.PIED) * M3.mesh.scale.y) : versPx(ec.x + w * .22 * (c === 'D' ? dir : -dir), ec.y + h * .74); };
+      const md = mainDe('D'), mg = mainDe('G'), ep = Math.max(2.6, hp * .036), ch = Math.max(15, hp * .27); let L = null, bout = null, ang = 0; corde.renderOrder = 6;
+      const queue = (de, long) => { const R = []; for (let i = 1; i <= 7; i++) { const k = i / 7; R.push(new V2(de.x + Math.sin(t * 4 - k * 4) * hp * .06 * k * (1 + (G.roule || 0)) - (G.roule || 0) * long * .5 * k, de.y - long * k)); } return R; };
+      if (G.mode === 'lasso') { const r = hp * (.30 + .20 * lisse(part(A.t, TM.lasso, TM.lance))), k = lisse(part(A.t, TM.lasso - .1, TM.lasso + .3)), at = q => new V2(md.x + Math.cos(q) * r * k, md.y + hp * .16 * k + Math.sin(q) * r * .34 * k); bout = at(A.ang); L = [md]; for (let i = 6; i >= 0; i--) L.push(at(A.ang - i * .30).lerp(md, i / 7)); ang = Math.atan2(Math.cos(A.ang) * .34, -Math.sin(A.ang)) - Math.PI / 2; }
+      else if (G.mode === 'vol') { const k = G.k, haut = innerHeight * .07, at = q => { const v = md.clone().lerp(ancre, q); v.y += Math.sin(q * Math.PI) * haut; return v; }; bout = at(k); L = []; for (let i = 0; i <= 14; i++) { const s = i / 14, v = at(s * k); v.x += Math.sin(s * 15 - A.t * 26) * hp * .055 * Math.sin(Math.PI * s); v.y -= Math.sin(Math.PI * s) * hp * .10 * k; L.push(v); } const b0 = at(Math.max(0, k - .03)), b1 = at(k + .03); ang = Math.atan2(b1.y - b0.y, b1.x - b0.x) - Math.PI / 2; }
+      else if (G.mode === 'tendu') { corde.renderOrder = G.tour * dir > 1.6 || G.tour * dir < -1.6 ? 4.6 : 6; bout = ancre; const h1 = md.y > mg.y ? md : mg, h2 = h1 === md ? mg : md, m = G.mou || 0; L = [ancre];
+        for (let i = 1; i < 10; i++) { const s = i / 10, v = ancre.clone().lerp(h1, s); v.x += Math.sin(s * 9 + t * 30) * hp * .05 * m * Math.sin(Math.PI * s); v.y -= Math.sin(Math.PI * s) * hp * .35 * m; L.push(v); } L.push(h1, h2, ...queue(h2, hp * (G.pieds === undefined ? .75 : .55))); ang = Math.atan2(ancre.y - h1.y, ancre.x - h1.x) - Math.PI / 2; ang = ang * .3; }
+      else if (G.mode === 'lache') { bout = ancre.clone().lerp(md, .12); L = [bout]; for (let i = 1; i <= 10; i++) { const s = i / 10, v = bout.clone().lerp(md, s); v.x += Math.sin(s * 10 + t * 22) * hp * .10 * Math.sin(Math.PI * s); L.push(v); } }
+      else if (G.mode === 'retour') { const de = A.monte ? ancre : ancre, k = G.k; bout = de.clone().lerp(md, k); bout.y += Math.sin(Math.PI * k) * hp * .35; L = []; for (let i = 0; i <= 12; i++) { const s = i / 12, v = bout.clone().lerp(md, s); v.x += Math.sin(s * 12 + t * 24) * hp * .10 * Math.sin(Math.PI * s) * (1 - k * .5); v.y -= Math.sin(Math.PI * s) * hp * .22; L.push(v); } ang = A.t * 14; }
+      if (L) tracerCorde(L, ep); else corde.visible = false;
+      crochet.visible = !!bout; crochet.renderOrder = 7; if (bout) { crochet.position.set(bout.x, bout.y, 0); crochet.scale.set(ch, ch, 1); crochet.rotation.z = ang; }
+      if (A.eclat) { A.eclat = 0; anneau(ancre, hp * .6, 0xffe6a0); for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), v = rnd(60, 170); etincelle(ancre, Math.cos(a) * v, Math.sin(a) * v, i % 2 ? 0xffd27a : 0xffffff, rnd(4, 9), .55); } }
+      if (A.nuage) { const c = versPx(ec.x, ec.y), neige = /noel|fox-bg$/.test(((D.src() || '').split('/').pop() || '').split(/[.?]/)[0]); for (let i = 0; i < A.nuage.n; i++) etincelle(c, rnd(-90, 90) * A.nuage.f, rnd(10, 110) * A.nuage.f, neige ? 0xe8f2ff : 0xd8b98a, rnd(.05, .13) * hp, rnd(.45, .8)); A.nuage = null; } }
     /* évolution, étincelles, anneaux */
     const cPx = versPx(ec.x, ec.y + lev + h * .5), hPx = h * innerHeight / 2;
     if (evo) majEvo(d, cPx, hPx);
@@ -667,7 +708,8 @@ function renardScene(img, centre, D){
   });
   window.kitsune3d = { palier: () => palier, forme: () => NOMS[palier - 1], parler: s => { humeur.parle = s || 2; }, humeur, pos,
     etat: () => ({ action: action && { t: action.t, monte: action.monte }, cible, file: file.length, evo: !!evo }),
-    aller: (u, v) => { file = []; cible = P([u, v]); }, chateau: () => voyage(), grimper: () => { voyage(); while (cible && !cible.grappin) cible = file.shift(); if (cible) { pos.u = cible.u; pos.v = cible.v + .002; } }, forcer: p => { if (evo) return; palier = p; poser(p); } };
+    aller: (u, v) => { file = []; cible = P([u, v]); }, descendre: () => { const c = chemin(); if (c.pied) { voyage(); while (cible && cible.grappin !== 'descend') cible = file.shift(); pos.u = cible.u; pos.v = cible.v + .002; } }, chateau: () => voyage(), grimper: () => { voyage(); while (cible && !cible.grappin) cible = file.shift(); if (cible) { pos.u = cible.u; pos.v = cible.v + .002; } }, forcer: p => { if (evo) return; palier = p; poser(p); } };
+  if (location.hash === '#grappin') { let n = 0; const id = setInterval(() => { if (!evo && !action && (ok3(palier) || ++n > 40)) { clearInterval(id); window.kitsune3d.grimper(); } }, 400); }   // essai : part grimper tout de suite
 }
 
 /* ════════════════════════════ KITSUNE EN 3D ════════════════════════════ */
