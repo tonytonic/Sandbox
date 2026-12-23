@@ -232,7 +232,6 @@ window._fox_pre = (function() {
     <button class="dock-btn" onclick="openPopup('popup-burnout');closeSubs()"><span class="dock-icon">🔥</span><span class="dock-label">Pénalité</span></button>
     <button class="dock-btn" onclick="openPopup('popup-violations');closeSubs()"><span class="dock-icon">⚠️</span><span class="dock-label">Violations</span></button>
     <button class="dock-btn" onclick="openPopup('popup-xp-history');closeSubs()"><span class="dock-icon">📊</span><span class="dock-label">XP</span></button>
-    <button class="dock-btn" onclick="location.href='saga.html?de=fox'"><span class="dock-icon">🎬</span><span class="dock-label">Saga</span></button>
   </div>
 
   <div id="action-dock">
@@ -272,10 +271,10 @@ window._fox_pre = (function() {
     <div id="fox-text" style="background:rgba(255,140,66,0.08);border:1px solid rgba(255,140,66,0.2);border-radius:12px;padding:14px;color:#ccc;line-height:1.6;font-size:0.9rem;margin-bottom:14px;">
       🦊 Salut ! Je surveille tes heures en ami. Clique sur moi depuis l'écran principal pour mes conseils !
     </div>
+    <!-- 22/12/2026 : La Saga de Kitsune (fox/saga.html), lecture seule -->
+    <div id="saga-place"></div>
     <button id="kitsune-plus-loin" onclick="ouvrirAnalysePoussee()" style="width:100%;background:linear-gradient(135deg,#FF8C42,#FF6B35);border:none;color:#fff;border-radius:12px;padding:12px;font-size:0.92rem;font-weight:700;cursor:pointer;margin-bottom:4px;">🔍 Aller plus loin dans l'analyse</button>
     <div style="font-size:0.7rem;color:#777;text-align:center;margin-bottom:10px;">Ta semaine en détail, puis simule d'autres horaires</div>
-    <!-- 22/12/2026 : La Saga de Kitsune (fox/saga.html), lecture seule -->
-    <button id="kitsune-saga" onclick="location.href='saga.html?de=fox'" style="width:100%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,214,110,0.55);color:#ffe9b0;border-radius:12px;padding:12px;font-size:0.92rem;font-weight:700;cursor:pointer;margin:0 0 12px;">🎬 La Saga : ta semaine en épisode</button>
     <div id="kitsune-scenario-box" style="display:none;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-top:10px;color:#bbb;font-size:0.85rem;line-height:1.6;">
       <div id="kitsune-scenario-title" style="color:#FF8C42;font-weight:700;margin-bottom:8px;"></div>
       <div id="kitsune-scenario-text"></div>
@@ -961,6 +960,9 @@ body {
 <script src="js/xp-system.js"></script>
 <script src="js/leagues.js"></script>
 <script src="js/badges.js"></script>
+<script>window.SAGA_TEST=1;/* SANDBOX uniquement : la Saga est ouverte avant le 1er janvier 2027 */</script>
+<script src="../js/saga-donnees.js"></script>
+<script src="../js/saga-fox.js"></script>
 <script src="js/scenarios-fox-data.js"></script>
 <script src="js/legal-engine.js"></script><!-- 22/12/2026 : moteur de l'onglet Analyse (limites de la convention, 12 dernières semaines, contingent officiel) -->
 <script src="js/data-bridge.js"></script>
