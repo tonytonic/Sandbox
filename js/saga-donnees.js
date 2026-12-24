@@ -44,13 +44,16 @@
 
   /* Tous les jours saisis : {date:{x,rec,abs,absHS,cp,src,ex}} */
   function jours(){
-    var J={},ks=cles().sort(),m1=[],m2=[],vac={};
+    var J={},ks=cles().sort(),m1=[],m2=[],vac={},fer={};
     ks.forEach(function(k){
       if(/^DATA_REPORT_\d{4}$/.test(k))m1.push(k.slice(-4));
       else if(k.indexOf(M2)===0&&/^\d{4}$/.test(k.slice(M2.length)))m2.push(k.slice(-4));
       else if(/^DTE_VACANCES_\d{4}$/.test(k)){var v=json(k)||{};for(var d in v)if(RE.test(d)&&v[d])vac[d]=1;}
     });
     m1.forEach(function(y){var o=json('DATA_REPORT_'+y)||{},juris=get('CP_JURIS_'+y)!=='false';
+      /* jours fériés automatiques du compteur annuel : une journée en moins, sauf absence saisie à la main (même règle que M1) */
+      if(get('AUTO_FERIE_'+y)==='true'){var sd=json('SPECIAL_DAYS_'+y)||{},de=(get('EXERCISE_START_'+y)||'').slice(0,10),au=(get('ANNUAL_DATE_'+y)||'').slice(0,10);
+        for(var f in sd)if(sd[f]==='ferie'&&RE.test(f)&&(de||au?(!de||f>=de)&&(!au||f<=au):f.slice(0,4)===y)&&!(o[f]&&num(o[f].absent)>0))fer[f]=1;}
       for(var d in o){var e=o[d];if(!RE.test(d)||!e||typeof e!=='object')continue;
         var j={x:num(e.extra),rec:num(e.recup),abs:num(e.absent),cp:!!e.cp,src:'M1',ex:y};j.absHS=j.cp&&juris?0:j.abs;
         var a=J[d];if(a&&(a.x||a.rec||a.abs)&&!(j.x||j.rec||j.abs))continue;J[d]=j;}});
@@ -58,7 +61,7 @@
       for(var mk in o){if(!/^\d{4}-\d{2}$/.test(mk)||!o[mk]||!o[mk].days)continue;
         for(var q in o[mk].days){var h=num(parseFloat(o[mk].days[q])),n=parseInt(q,10);if(!h||!(n>=1&&n<=31))continue;
           var d=mk+'-'+p2(n);if(J[d])continue;J[d]={x:h,rec:0,abs:0,absHS:0,cp:false,src:'M2',ex:y};}}});
-    return {J:J,vac:vac};
+    return {J:J,vac:vac,fer:fer};
   }
   function decor(d){var x=dat(d),m=x.getMonth();if(m===11&&x.getDate()>=14)return 'fox-bg-noel';return ['fox-bg','fox-bg-2','fox-bg-3','fox-bg-4'][Math.floor(m/3)];}
   function semaineISO(d){var x=dat(d);x.setDate(x.getDate()-(x.getDay()+6)%7+3);var a=new Date(x.getFullYear(),0,4,12);return {n:1+Math.round(((x-a)/864e5-3+(a.getDay()+6)%7)/7),an:x.getFullYear()};}
@@ -115,7 +118,7 @@
 
   function construire(auj){
     auj=auj||iso(new Date());
-    var R=regles(),D=jours(),J=D.J,vac=D.vac,ds=(R.debutSemaine||1),ds0=ds%7;
+    var R=regles(),D=jours(),J=D.J,vac=D.vac,fer=D.fer,ds=(R.debutSemaine||1),ds0=ds%7;
     var dates=Object.keys(J).filter(function(d){return J[d].x||J[d].rec||J[d].abs;}).concat(Object.keys(vac)).sort();
     dates=dates.filter(function(d){return d<=auj;});
     if(!dates.length)return [];
@@ -126,23 +129,25 @@
     var W=[],dernierAvecSaisie='',cum={},courant=lundi(auj);
     for(var w=debut;w<=courant;w=plus(w,7)){
       var ex='',bases={};
-      var e={cle:w,fin:plus(w,6),jours:[],hs:0,total:0,conges:0,offs:0,saisies:0,src:{}},sx=0,sr=0,capJ=0,moy=0;
+      var e={cle:w,fin:plus(w,6),jours:[],hs:0,total:0,conges:0,offs:0,saisies:0,src:{}},sx=0,sr=0,sa=0,capJ=0,moy=0,M1=false;for(var z=0;z<7;z++){var jz=J[plus(w,z)];if(jz&&jz.src==='M1')M1=true;}
       for(var i=0;i<7;i++){
         var d=plus(w,i),j=J[d]||null;
         if(j){e.src[j.src]=1;ex=ex||j.ex;}
-        var by=j?j.ex:d.slice(0,4);if(!(by in bases))bases[by]=Math.max(num(get('BASE_HEBDO_'+by)),R.seuil);
-        var base=bases[by],bj=i<5?base/5:0,pause=0,h=bj;
-        if(j){sx+=j.x;sr+=j.rec+j.absHS;capJ+=Math.min(5,j.x);pause=j.rec+j.abs;h=bj+j.x-pause;if(j.x||j.rec||j.abs)e.saisies++;}
+        var by=j?j.ex:d.slice(0,4);if(!(by in bases))bases[by]=R.seuil;
+        var base=bases[by],bj=i<5?base/5:0,pause=0,h=bj,ferie=M1&&i<5&&!!fer[d];
+        if(j){sx+=j.x;sr+=j.rec+j.absHS;if(i<5)sa+=j.absHS;capJ+=Math.min(5,j.x);pause=j.rec+j.abs;h=bj+j.x-pause;if(j.x||j.rec||j.abs)e.saisies++;}
+        if(ferie){sa+=bj;h=Math.max(0,(j?j.x-j.rec:0));}
         if(vac[d]&&!(j&&j.x)){pause=Math.max(pause,bj);h=0;}
         h=r2(Math.max(0,h));
-        var libre=h===0,cong=libre&&i<5&&(pause>0);
+        var libre=h===0,cong=libre&&i<5&&(pause>0)&&!ferie;
         if(cong)e.conges++;if(libre)e.offs++;
         moy+=cong?bj:h; e.total+=h;
         /* Au-delà de 13 h, impossible avec 11 h de repos : la semaine a sans doute été saisie en une fois */
         e.jours.push({d:d,js:dat(d).getDay(),h:h,x:j?r2(j.x):0,conge:cong,cp:!!(j&&j.cp)||!!vac[d],groupe:h>13});
       }
-      e.base=bases[ex]||Math.max(num(get('BASE_HEBDO_'+w.slice(0,4))),R.seuil);
-      e.ex=ex||e.fin.slice(0,4);e.hs=r2(Math.max(0,sx-sr));e.total=r2(e.total);e.pourMoyenne=e.conges>=3?e.base:moy;
+      e.base=R.seuil;
+      e.ex=ex||e.fin.slice(0,4);/* même calcul que le compteur annuel : les absences et les fériés réduisent la semaine, une récup n'efface pas les heures sup */
+      e.hs=r2(Math.max(0,Math.max(0,R.seuil-sa)+sx-R.seuil));e.total=r2(e.total);e.pourMoyenne=e.conges>=3?e.base:moy;
       e.xpH=Math.max(0,Math.min(35,capJ)-sr);
       e.enCours=w===courant;if(e.saisies||e.conges)dernierAvecSaisie=w;
       W.push(e);
@@ -201,7 +206,8 @@
     W=W.filter(function(e){return !e.enCours&&!e.muet;});choisir(W);return W;
   }
 
-  function faux(o,f){FAUX=o;try{return f();}finally{FAUX=null;}}
+  /* les semaines d'exemple gardent la convention de la personne */
+  function faux(o,f){['CCN_IDCC','CCN_CUSTOM'].forEach(function(k){var v=get(k);if(v!=null&&!(k in o))o[k]=v;});FAUX=o;try{return f();}finally{FAUX=null;}}
   /* XP réel de la personne : la forme de Kitsune ne dépasse jamais ce qu'elle a débloqué */
   function xpActuel(){try{var E=construire();if(E.length)return E[E.length-1].xpApres;}catch(e){}return num(get('rpg_xp'));}
   function exemple(){
