@@ -544,7 +544,7 @@ function boucle(ms){if(!jeu)return;raf=requestAnimationFrame(boucle);if(pause)re
 async function lancer(x){if(x)ep=x;Cartes.fermer();ecran(null);if(!ep.exemple||ep.cartes)try{ep.cartes=Cartes.pour(ep,ep===EPS[EPS.length-1])}catch(e){ep.cartes=[]}$('bPause').style.display=$('bPasser').style.display='';$('bPause').textContent='❚❚';
  try{if(sonOn()){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}}catch(e){}
  try{await charger(ep)}catch(e){return secours(e)}
- const s=Saga.etat();if(!ep.exemple&&!ep.extrait&&(!s.vu||s.vu<ep.cle))Saga.maj({vu:ep.cle});
+ const s=Saga.etat();if(!ep.exemple&&!ep.extrait&&(!s.vu||s.vu<ep.cle))Saga.maj({vu:ep.cle});if(!ep.exemple&&!ep.extrait&&!ep.niveauTest&&ep.cle&&EPS.includes(ep)&&!(s.epVus||{})[ep.cle])Saga.maj({epVus:{...(s.epVus||{}),[ep.cle]:ep.ep}});
  taille();jeu=true;pause=false;lent=0;couperSon();cancelAnimationFrame(raf);const de=ep.extrait?ep.extrait(S):[0,S.TOTAL];S.TOTAL=de[1];raf=requestAnimationFrame(ms=>{t0=ms-de[0]*1000;prec=ms;jouerSon(de[0]);raf=requestAnimationFrame(boucle)})}
 /* ── Kitsune en 3D : formes disponibles, réglage, et retour au dessin si besoin ── */
 const EN3D=[1,2,3,4,5,6,7,8,9,10],HAUT3={4:.89,5:.91};let K3=null,k3ko=false,t3=0;const tamp=document.createElement('canvas'),TX=tamp.getContext('2d');

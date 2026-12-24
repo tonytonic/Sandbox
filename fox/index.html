@@ -209,6 +209,8 @@ window._fox_pre = (function() {
   <!-- Renard central -->
   <div id="kitsune-center" onclick="openPopup('popup-fox')">
     <img id="kitsune-svg" src="../images/foxplayer.PNG" loading="eager" style="filter:brightness(1.2) contrast(1.1);mix-blend-mode:screen;" alt="Kitsune">
+    <script>/* bonne forme de Kitsune des l'ouverture : la derniere vue, sinon celle du niveau enregistre */
+    (function(){try{var p=parseInt(localStorage.getItem('FOX_3D_PALIER')||'0',10)||Math.ceil(Math.min((window._fox_pre&&window._fox_pre.lvl)||1,50)/5);if(p>1)document.getElementById('kitsune-svg').src='../images/foxplayer-'+Math.min(10,p)+'.PNG';}catch(e){}})();</script>
     <div id="kitsune-tap-hint">Appuie sur moi !</div>
   </div>
 
