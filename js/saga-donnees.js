@@ -65,10 +65,37 @@
 
   /* Variété : chaque élément tourne à son propre rythme (13 rencontres, 11 soirées, 7 démarches, 5 ciels…),
      donc deux semaines de suite ne se ressemblent jamais, et l'ensemble met des années à se répéter. */
-  /* Les 52 histoires (js/saga-recits.js), dans l'ordre des semaines de l'année */
-  var T_RECITS=['L’horloge têtue','Le bonhomme de neige frileux','La grande descente','Le bal sur la glace','La crêpe et la lune','Le livre qui chuchote','Une lettre pour la lune','La veilleuse de l’ours','Le masque d’or','La clé rouillée','Le rhume du dragon','Le printemps en retard','L’œuf mystérieux','Le poisson farceur','Le phare éteint','Le train des nuages','Le labyrinthe vert','Le muguet géant','Le robot rouillé','Le colis de la tortue','Tempête dans une théière','Le cerf-volant trop grand','L’abeille et la ville','La carte au trésor','Le concert de l’étang','La rivière sauvage','Le fantôme peureux','Le bouquet final','La baleine volante','La nuit sous la tente','Le puits aux étoiles','L’étoile filante','Le volcan ronfleur','Le marchand de sable','Le tableau vivant','L’école des monstres','L’échiquier géant','Le moulin sans vent','Le vieux chêne','Le grand parapluie','L’épave endormie','Les citrouilles en cavale','Le manoir aux mille portes','Le bal des fantômes','Le voleur de couleurs','Le grand tournoi','Le reflet farceur','La soupe impossible','L’araignée qui tricotait','La boîte à musique','L’atelier des jouets','Le traîneau en panne'];
-  /* Un boss par limite, et seulement si elle est dépassée */
-  var T_BOSS={repos:'L’Ombre de fatigue',semaine:'Le Golem des dossiers',jour:'Le Spectre du réveil',moyenne:'L’Hydre des plannings',contingent:'Le Gardien du contingent',zenji:'Zenji, le grand chef'};   /* zenji : plusieurs limites la même semaine */
+  /* Titre de chaque épisode (le contenu est dans js/saga-episodes.js) */
+  var T_EP={"golem-1":"Le dernier dossier","golem-2":"La pile qui repousse","golem-3":"La leçon d’Oru","golem-4":"Le Golem enragé","golem-5":"Vendredi, 17 h","reveil-1":"Cinq heures du matin","reveil-2":"La journée sans fin","reveil-3":"Raiko, plus vite que l’heure","reveil-4":"L’heure volée","reveil-5":"La dernière sonnerie","araignee-1":"Un message à 22 h","araignee-2":"La toile","araignee-3":"Le silence de Mizuki","araignee-4":"Mille notifications","araignee-5":"Hors connexion","hydre-1":"Le planning à trois têtes","hydre-2":"Deux têtes repoussent","hydre-3":"L’équipe","hydre-4":"La réunion de trop","hydre-5":"Une seule tête","ombre-1":"L’Ombre du dimanche soir","ombre-2":"Debout sept jours","ombre-3":"Le thé de Zenji","ombre-4":"Face à face","ombre-5":"Dormir est une victoire","gardien-1":"Le Gardien du compteur","gardien-2":"Le bouclier","gardien-3":"Les pages d’Oru","gardien-4":"La brèche","gardien-5":"Le sablier brisé","dragon-1":"Tout est urgent","dragon-2":"Le ciel en feu","dragon-3":"Le conseil des alliés","dragon-4":"Dragon noir","dragon-5":"La priorité","banc":"Le banc de l’étang","valeur":"Ce que vaut une heure","lettre":"Une lettre à moi-même","non":"Dire non","premier-jour":"Le premier jour","ancien":"Le dernier jour du vieux hibou","silence":"Quand le bruit s’arrête","collegue":"Le collègue qui ne dit rien","cafe":"Lundi matin, café","fiche":"La fiche de paie","midi":"La pause de midi","devoirs":"Le problème de maths","marche":"Le marché du samedi","pluie":"Sous le même parapluie","menage":"Le grand ménage","echecs":"La partie d’échecs","anniversaire":"L’anniversaire oublié","demenagement":"Le déménagement de Raiko","concert":"La première note","panne":"La panne","soir":"Un soir ordinaire","premier-matin":"Le premier matin","plage":"Le téléphone au fond du sac","mer":"Au large","cabane":"La cabane sous la neige","etoiles":"La nuit dehors","desert":"Rien à l’horizon","retour":"Le dernier soir des vacances","nouvel-an":"Dix, neuf, huit…","noel":"Le soir de Noël","halloween":"La nuit des masques","premier-mai":"Un brin de muguet"};
+  var POOL={"vie": ["cafe", "fiche", "midi", "devoirs", "marche", "pluie", "menage", "echecs", "anniversaire", "demenagement", "concert", "panne", "soir"], "reflexion": ["banc", "valeur", "lettre", "non", "premier-jour", "ancien", "silence", "collegue"], "vacances": ["premier-matin", "plage", "mer", "cabane", "etoiles", "desert", "retour"]};
+  /* Le monstre de la semaine : un par limite dépassée. Plusieurs limites la même semaine : le Dragon des urgences. */
+  var MONSTRE={semaine:'golem',jour:'reveil',moyenne:'hydre',repos:'ombre',contingent:'gardien',plusieurs:'dragon'},NOM_M={golem:'le Golem des dossiers',reveil:'le Réveil-démon',araignee:'l’Araignée des messages',hydre:'l’Hydre des plannings',ombre:'l’Ombre de fatigue',gardien:'le Gardien du compteur',dragon:'le Dragon des urgences'};
+  var RONDE=['golem','araignee','ombre','reveil','hydre','gardien','dragon'],CHAP=5,DEPART='2026-12-21';
+  /* L'ordre n'est pas fixe : il se construit semaine après semaine, avec la vraie vie de la personne.
+     - limite dépassée : la saga du monstre de cette limite commence, ou reprend là où elle en était (une semaine sur quatre reste calme) ;
+     - congés : un épisode de vacances ; grande fête : son épisode, une fois par an ;
+     - semaine ordinaire : la saga en cours avance d'un chapitre ; un épisode calme s'intercale une semaine sur deux
+       sans heures sup, une sur quatre sinon. Faire plus d'heures ne débloque donc jamais de meilleurs épisodes.
+     Tout le monde repart du chapitre 1 au lancement. Aucun épisode ne revient avant que toute sa liste soit passée. */
+  function choisir(W){
+    var ch={},fini={},cours=null,n={vie:0,reflexion:0,vacances:0},fetes={},sans=0,tour=0,raz=false;
+    function pige(g){var P=POOL[g];return P[n[g]++%P.length];}
+    function suite(m){var k=ch[m]||0;ch[m]=k+1;cours=m;if(k+1>=CHAP){ch[m]=0;fini[m]=(fini[m]||0)+1;cours=null;}return m+'-'+(k+1);}
+    W.forEach(function(e){
+      if(!raz&&e.cle>=DEPART){raz=true;ch={};fini={};cours=null;n={vie:0,reflexion:0,vacances:0};sans=0;tour=0;}
+      var f={an:'nouvel-an',noel:'noel',halloween:'halloween',muguet:'premier-mai'}[e.v.fete],m=null,id;
+      var mini=Math.min.apply(null,RONDE.map(function(x){return fini[x]||0;}));
+      /* le monstre des limites dépassées, sauf si sa saga est déjà passée alors que d'autres attendent : personne ne revoit un combat avant d'avoir tout vu */
+      if(e.boss&&sans<3){var C=[MONSTRE[e.boss]];e.limites.forEach(function(l){C.push(MONSTRE[l.t]);});if(e.franchi)C.push(MONSTRE.contingent);C=C.filter(function(x){return (fini[x]||0)===mini;});m=C.filter(function(x){return x===cours;})[0]||C[0]||null;}
+      if(m)id=suite(m);
+      else if(f&&fetes[f]!==e.saison){fetes[f]=e.saison;id=f;}
+      else if(e.type==='conges')id=pige('vacances');
+      else if(!e.vide&&sans>=(e.hs>0?3:1)){id=pige(tour++%2?'reflexion':'vie');}
+      else{if(!cours){var min=Math.min.apply(null,RONDE.map(function(x){return fini[x]||0;}));RONDE.some(function(x){return (fini[x]||0)===min?(cours=x,true):false;});}id=suite(cours);}
+      var arc=/-(\d)$/.exec(id);sans=arc?sans+1:0;
+      e.ep=id;e.monstre=arc?NOM_M[id.slice(0,-2)]:null;e.titre=T_EP[id]+(arc?'':'');e.chapitre=arc?+arc[1]:0;
+    });
+  }
   var CIELS={'fox-bg':['clair','aurore','brume','nuit','tempete'],'fox-bg-2':['clair','pluie','couchant','nuit','brume'],'fox-bg-3':['clair','couchant','orage','nuit','pluie'],'fox-bg-4':['clair','orage','brume','nuit','pluie'],'fox-bg-noel':['clair','aurore','tempete','nuit','brume']};
   var DATES={'01-01':'an','01-06':'rois','02-02':'crepes','02-14':'amour','03-20':'printemps','04-01':'avril','05-01':'muguet','06-21':'musique','07-14':'national','08-12':'etoiles','10-31':'halloween','12-25':'noel'};
   function paques(y){var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return y+'-'+p2(Math.floor(n/31))+'-'+p2(n%31+1);}
@@ -149,18 +176,17 @@
       e.decor=decor(plus(e.cle,3));var si=semaineISO(plus(e.cle,3));e.numero=si.n;e.saison=si.an;
       var n=Math.round(dat(e.cle).getTime()/6048e5),v=e.v={n:n,rencontre:n%13,repos:0,allure:0,ciel:CIELS[e.decor][n%5],niveau:n%5,fete:feteDe(e.jours),espece:0,fin:0};
       v.coup=n;v.fin=n%7;
-      e.recit=(e.numero-1)%52;
+      e.recit=0;
       e.boss=null;if(e.type==='boss')['repos','semaine','jour','moyenne'].some(function(k){return L.some(function(l){return l.t===k;})?(e.boss=k,true):false;});else if(e.type==='contingent')e.boss='contingent';
-      e.nLimites=L.length+(e.franchi?1:0);if(e.boss&&e.boss!=='repos'&&e.nLimites>1)e.boss='zenji';
+      e.nLimites=L.length+(e.franchi?1:0);if(e.boss&&e.boss!=='repos'&&e.nLimites>1)e.boss='plusieurs';
       e.jourMax=r2(Math.max.apply(null,e.jours.map(function(j){return j.groupe?0:j.h;})));var jm=Math.round((e.jourMax-Math.floor(e.jourMax))*60);e.jourMax=Math.floor(e.jourMax)+' h'+(jm?' '+p2(jm):'');
       e.theme=e.boss||e.type;
-      e.titre=e.boss?T_BOSS[e.boss]:T_RECITS[e.recit];
       e.src=Object.keys(e.src).join(' et ');e.ds=ds;e.seuil=R.seuil;e.maxSem=maxSem;e.maxEnMoy=maxEnMoy;e.c3239=c3239;
       /* pas de saisie récente : l'appli n'est plus remplie, on ne raconte rien */
       e.vide=!e.saisies&&!e.conges;
     });
     W.forEach(function(e,i){if(!e.vide)return;var a=0;for(var k=Math.max(0,i-3);k<i;k++)if(!W[k].vide)a=1;e.muet=!a;});
-    return W.filter(function(e){return !e.enCours&&!e.muet;});
+    W=W.filter(function(e){return !e.enCours&&!e.muet;});choisir(W);return W;
   }
 
   function faux(o,f){FAUX=o;try{return f();}finally{FAUX=null;}}
@@ -207,6 +233,6 @@
     var L={semaine:'plus de '+h(e.maxSem)+' dans la semaine',jour:'une journée à plus de 10 h',moyenne:'moyenne trop haute',repos:'aucun jour de repos'};
     return h(e.hs)+' sup'+(e.limites.length?', '+L[e.limites[0].t]:e.franchi?', contingent dépassé':'');
   }
-  root.Saga={T_RECITS:T_RECITS,exemple:exemple,xpActuel:xpActuel,ouverte:ouverte,nouveau:nouveau,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
+  root.Saga={exemple:exemple,xpActuel:xpActuel,ouverte:ouverte,nouveau:nouveau,annee:annee,construire:construire,annonce:annonce,plusTard:plusTard,etat:etat,maj:maj,h:h,periode:periode,resume:resume,niveau:niveau,forme:forme,regles:regles,CLE:CLE};
   if(typeof module!=='undefined'&&module.exports)module.exports=root.Saga;
 })(typeof window!=='undefined'?window:globalThis);
