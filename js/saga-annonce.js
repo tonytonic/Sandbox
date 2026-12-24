@@ -17,7 +17,7 @@
     var h=el('div','height:'+(prop?210:190)+'px;position:relative;overflow:hidden;border-radius:23px 23px 0 0;background:#20123f url(images/'+e.decor+'.jpg) 50% 62%/cover;');
     var im=el('img','position:absolute;left:50%;bottom:-6px;height:'+(prop?196:176)+'px;transform:translateX(-50%);filter:drop-shadow(0 8px 10px rgba(0,0,0,.5));');im.src='images/saga/kitsune-'+(e.evolution?e.formeAvant:e.forme)+'.webp';im.alt='';h.appendChild(im);c.appendChild(h);
     var b=el('div','padding:18px 20px 20px;');
-    b.appendChild(el('div','color:#ffd76a;font-size:13.5px;font-weight:800;',prop?'Nouveau':'La Saga de Kitsune'+(e.chapitre?' · chapitre '+e.chapitre+' sur 5':'')));
+    b.appendChild(el('div','color:#ffd76a;font-size:13.5px;font-weight:800;',prop?'Nouveau':'La Saga de Kitsune'+(e.chapitre?' · chapitre '+e.chapitre+' sur '+e.chapitres:'')));
     var t=el('div','font-size:22px;font-weight:800;line-height:1.2;margin:4px 0 8px;',prop?'La Saga de Kitsune':e.titre);t.id='saga-t';b.appendChild(t);
     if(prop){b.appendChild(el('div','font-size:15px;line-height:1.45;color:#fff;margin-bottom:12px;','Ta semaine devient un petit dessin animé. Un nouvel épisode t’attend chaque début de semaine.'));
       [['🎬','Des combats, et des moments calmes'],['🦊','Ton Kitsune évolue avec ton XP'],['🃏','Tes badges deviennent des cartes']].forEach(function(l){var r=el('div','display:flex;gap:10px;align-items:center;text-align:left;font-size:14.5px;line-height:1.35;color:#d9d0f5;padding:5px 2px;');r.appendChild(el('span','font-size:20px;flex:none;width:26px;text-align:center;',l[0]));r.appendChild(el('span','',l[1]));b.appendChild(r);});b.appendChild(el('div','height:14px;'));}

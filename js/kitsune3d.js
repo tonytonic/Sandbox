@@ -303,7 +303,10 @@ function renardScene(img, centre, D){
   /* galerie de test de la Sandbox (js/saga-demo.js) : montre une forme au choix, le temps de cet onglet, sans rien enregistrer */
   const essai = (() => { try { return Math.min(10, parseInt(sessionStorage.getItem('FOX_TEST_FORME') || '0', 10) || 0); } catch(e){ return 0; } })();
   const palierImg = () => { if (essai) return essai; const t = parseInt(img.getAttribute('data-tier') || '0', 10); if (t >= 1) return Math.min(10, t);
-    const m = (img.getAttribute('src') || '').match(/foxplayer-(\d+)/); return m ? +m[1] : 1; };
+    /* Fox n'a pas encore calculé le niveau : la dernière forme vue ici, sinon le niveau enregistré (jamais la forme 1 par défaut) */
+    const vu = parseInt(LS.get('FOX_3D_PALIER') || '0', 10); if (vu >= 1) return Math.min(10, vu);
+    const m = (img.getAttribute('src') || '').match(/foxplayer-(\d+)/); if (m) return +m[1];
+    const l = (window._fox_pre && +window._fox_pre.lvl) || parseInt(LS.get('rpg_level') || '1', 10) || 1; return Math.min(10, Math.ceil(Math.min(l, 50) / 5)) || 1; };
   const ASP = () => innerHeight / innerWidth;
 
   /* Réglages de l'animation pour chaque image (repères dans l'image recadrée : x -0,5..0,5, y 0 = pieds .. 1 = haut)
@@ -539,6 +542,8 @@ function renardScene(img, centre, D){
     if (essai) { if (!verifierPalier.fait) { verifierPalier.fait = 1; if (essai > 1) { palier = essai; poser(essai - 1); setTimeout(() => evoluer(essai - 1, essai), 5000); } } return; }
     if (evo || !img.hasAttribute('data-tier')) return;
     const p = palierImg(), vu = parseInt(LS.get('FOX_3D_PALIER') || '0', 10) || 0;
+    /* au chargement, Fox annonce parfois « niveau 1 » un court instant : une forme plus basse n'est crue que si elle dure */
+    if (vu && p < vu && !essai) { if (verifierPalier.bas !== p) { verifierPalier.bas = p; clearTimeout(verifierPalier.att); verifierPalier.att = setTimeout(() => { verifierPalier.sur = p; verifierPalier(); }, 6000); return; } if (verifierPalier.sur !== p) return; } else { clearTimeout(verifierPalier.att); verifierPalier.bas = verifierPalier.sur = 0; }
     if (vu && p > vu) { const de = vu; palier = p; LS.set('FOX_3D_PALIER', String(p)); poser(de); setTimeout(() => evoluer(de, p), 900); return; }
     if (p !== palier) { palier = p; poser(p); }
     if (p !== vu) LS.set('FOX_3D_PALIER', String(p));
