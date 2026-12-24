@@ -36,6 +36,7 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 .rang{display:flex;gap:10px;margin-top:14px}.rang>*{flex:1}
 #fin{justify-content:flex-end;padding:0 20px calc(env(safe-area-inset-bottom,0px) + 18px);pointer-events:none}#fin>*{pointer-events:auto}
 #liste{background:#0f0920;z-index:6}
+#video{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:#0f0920;text-align:center}#video.on{display:flex}#video h2,#video p{margin:0}#video .petit{width:100%}
 #liste header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px;border-bottom:1px solid rgba(255,255,255,.12)}
 #liste h1{font-family:Lilita;font-weight:400;font-size:21px;margin:0}
 #corps{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 28px);flex:1}
@@ -87,7 +88,8 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
   <div id="accueil"><div id="fond"></div><img id="heros" alt="">
     <div class="bas"><div class="saga" id="aNum"></div><h1 class="titre" id="aTitre"></h1><p class="sous" id="aSous"></p>
     <button class="gros" id="bJouer">▶ Regarder l’épisode</button><button class="petit" id="bCartes" style="width:100%;margin-top:12px">🃏 Mes cartes</button></div></div>
-  <div id="fin"><div class="rang"><button class="petit" id="bRevoir" style="background:rgba(14,8,30,.8)">↻ Revoir</button><button class="petit" id="bAutres" style="background:rgba(14,8,30,.8)">Les épisodes</button></div></div>
+  <div id="fin"><div class="rang"><button class="petit" id="bRevoir" style="background:rgba(14,8,30,.8)">↻ Revoir</button><button class="petit" id="bAutres" style="background:rgba(14,8,30,.8)">Les épisodes</button></div><button class="petit" id="bVideo" style="width:100%;margin-top:10px;background:rgba(14,8,30,.8)">⬇ Télécharger l’épisode</button></div>
+  <div id="video" role="dialog" aria-label="Télécharger l’épisode"></div>
   <div id="liste"><header><button class="rond" id="bFermer" aria-label="Fermer">✕</button><h1>Les épisodes</h1></header><div id="corps"></div></div>
   <p class="vh" id="lecture" aria-live="polite"></p>
 </div>
@@ -99,7 +101,7 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 <script src="../js/saga-cartes.js"></script>
 <script src="../js/saga-scenes.js"></script>
 <script src="../js/saga-mondes.js"></script>
-<script src="../js/saga-recits.js"></script>
+<script src="../js/saga-episodes.js"></script>
 <script>
 'use strict';
 const $=i=>document.getElementById(i),QS=new URLSearchParams(location.search),FILM=QS.has('film');
@@ -278,7 +280,7 @@ function meteo(m,t,devant,C){if(!devant){if(m==='orage'){const p=3.7,u=t%p,n=Mat
 
 /* ── le scénario : la suite des moments, calculée à partir de la semaine ── */
 const JN=['DIM','LUN','MAR','MER','JEU','VEN','SAM'],hh=x=>Saga.h(x);
-function scenario(e){
+function scenario(e,sansHeures){
  const V=e.v,S={e,V,D0:3.5},J=e.jours,combat=false,L0=e.limites;
  let der=4;J.forEach((j,i)=>{if(j.h>0&&i>der)der=i});
  S.nj=der+1;S.DD=Math.min(1.12,7/S.nj);S.day=i=>S.D0+i*S.DD;S.combat=combat;S.OM=[(e.monstre||'Ombre de fatigue').toUpperCase(),(OMBRES[e.theme]||OMBRES.combat)[1]];
@@ -294,14 +296,8 @@ function scenario(e){
   dires.slice(1,3).forEach(s=>pas(s,trop));
   t+=.35;
  }
- /* l'histoire de la semaine ; un boss s'y invite seulement si une limite est dépassée */
- {const R=RECITS[e.recit],B=e.boss&&BOSS[e.boss],D=[7.2,5.4,5.4],q=R.map((x,i)=>[x[0],x[1],D[i]]);S.boss=B;
-  if(B){const b=B.s.map((x,i)=>[typeof x[0]==='function'?x[0](e):x[0],x[1],[4.8,5.2,e.victoire?4:5.6][i]]);b[0][0]='Mais… '+b[0][0];q.splice(1,e.victoire?1:2,...b)}
-  S.sc=q;S.T=[];let z=0;S.nar=[];q.forEach((x,i)=>{S.T.push(z);S.nar.push({s:x[0],a:z+(i?.35:3),b:z+x[2]-.15});z+=x[2]});
-  let v=Math.max(S.T[1]+(B?2.3:.4),t+.1);S.taux.forEach((s,i)=>{if(B&&i)return;P(B?S.taux.join(' · '):s.replace(' à ',' sup à '),v,v+1.35,{y:.235,sz:B?74:92,col:['#8fd6ff','#ffd24a','#ffb14a'][i]||'#ffd24a',up:30});v+=1.45});
-  if(B){P(B.nom,S.T[1]+.3,S.T[1]+2.1,{y:.235,sz:92,col:'#d9b0ff'});(e.boss==='contingent'?[]:e.boss==='zenji'?L0:L0.filter(l=>l.t!==e.boss)).slice(0,3).forEach((l,i)=>P(lib(l),S.T[2]+.3+i*1.5,S.T[2]+1.7+i*1.5,{y:.235,sz:78,col:trop}))}
-  S.hits=B?({jour:[3.1],semaine:[1.2,2.3,3.4,4.4],moyenne:[],repos:[2.6],contingent:[3.2],zenji:[3.4]}[e.boss]).map(x=>S.T[2]+x):[];
-  S.R=S.T[q.length-1];S.offs=J.map((j,i)=>i).filter(i=>i>der||J[i].h===0);S.feu=false;t=z}
+ /* l'épisode choisi pour cette semaine (js/saga-episodes.js), au niveau de Kitsune */
+ S.ep=MG.monte(sansHeures?{...SagaEp.de(e.ep),s:SagaEp.de(e.ep).s.filter(p=>p.p!=='compte')}:SagaEp.de(e.ep),e,e.niveauTest||e.formeAvant);S.T=[0];S.nar=[];S.pop=[];S.offs=J.map((j,i)=>i).filter(i=>i>der||J[i].h===0);S.feu=false;t=S.ep.duree;S.R=t-2;
  S.R2=t;
  /* XP et niveau */
  if(e.xp>0){S.XP=t;S.stn=V.niveau;P(`+${e.xp.toLocaleString('fr-FR')} XP`,t+.1,t+2.1,{y:.285,sz:110,col:'#d9c2ff'});S.NIV=e.nivApres.n>e.nivAvant.n?t+1.35:0;if(S.NIV&&!e.evolution)P(`NIVEAU ${e.nivApres.n} !`,t+1.45,t+2.9,{y:.36,sz:96,col:'#ffd76a'});t+=S.NIV&&!e.evolution?3:2.3}
@@ -334,28 +330,22 @@ function scenario(e){
  if(combat){S.M.forEach((x,i)=>{const a=E[E.length-1][1],v=L(e.energieAvant/100,b,(i+1)/S.M.length);E.push([x,a],[x+.12,v])})}else E.push([S.D0,e.energieAvant/100],[S.day(n),b]);
  E.push([S.R+.5,b],[S.R+2,e.energie/100]);
  S.ov=[[0,1]];S.K.forEach((x,i)=>{const a=1-.62*i/S.K.length,z=1-.62*(i+1)/S.K.length;S.ov.push([x,a],[x+.12,z])});if(S.FIN)S.ov.push([S.FIN,S.ov[S.ov.length-1][1]],[S.FIN+.12,0]);
+ if(sansHeures)S.TOTAL=S.PAN=S.ep.duree;
  return S}
 
 /* ── une image du film à l'instant t ── */
 let S=null;
-/* une histoire : le tableau en cours, puis l'habillage commun */
-function renderRecit(t){let i=S.T.length-1;while(i&&t<S.T[i])i--;const e=S.e,x=S.sc[i];S.tt=t;S.ts=t-S.T[i];lux('jour');X.setTransform(o.width/W,0,0,o.height/H,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';X.fillStyle='#120a28';X.fillRect(0,0,W,H);
- {const fin=i===S.sc.length-1,a=x[2]-2.7;GP=fin?q(a,a+.55)*(1-q(x[2]-.35,x[2]+.1)):0;if(!S.ts||S.ts<.1)GH=0;X.save();if(GP){const z=1+(Math.max(1.3,Math.min(2.6,1180/(GH||480)))-1)*GP,cx=L(540,GX,GP),cy=L(H/2,GY,GP),py=L(H/2,H*.47,GP);X.translate(Math.min(0,Math.max(W-W*z,540-cx*z)),Math.min(0,Math.max(H-H*z,py-cy*z)));X.scale(z,z)}
- GM=X.getTransform();poser(x[1]);x[1](cl(S.ts/x[2]),S.ts);finir();const M=GM;GM=null;X.restore();
- if(GP&&!GDO){X.setTransform(o.width/W,0,0,o.height/H,0,0);const p=new DOMMatrix([o.width/W,0,0,o.height/H,0,0]).inverse().multiply(M).transformPoint({x:GX,y:GY-GH*(e.forme>4?.37:.30)}),b=p.y<H*.17?new DOMMatrix([o.width/W,0,0,o.height/H,0,0]).inverse().multiply(M).transformPoint({x:GX,y:GY+GH*.42}):p;dit(MOTS[(e.numero||1)%MOTS.length],b.x,b.y,a+.5,S.ts,{d:1.75})}GP=0}X.globalAlpha=1;X.globalCompositeOperation='source-over';
- fete(S.V.fete,t,1-io(pr(t,3,3.8)));const vg=X.createRadialGradient(540,H/2,H*.34,540,H/2,H*.66);vg.addColorStop(0,'rgba(8,4,24,0)');vg.addColorStop(1,'rgba(8,4,24,.5)');X.fillStyle=vg;X.fillRect(0,0,W,H);
- pieces(t,KX,KY-KHH*.5,KHH);habillage(t,e,S.C,0,ELEM[e.forme]||ELEM[1],1e9,0)}
+/* l'épisode, puis l'habillage commun (XP, évolution, cartes, bilan) */
+function renderEpisode(t){X.setTransform(o.width/W,0,0,o.height/H,0,0);MG.dessine(X,t,H,S.ep);if(S.TOTAL>S.R2)passage(t);const fo=1-pr(t,0,.35);if(fo>0){X.fillStyle=`rgba(0,0,0,${fo})`;X.fillRect(0,0,W,H)}}
 /* passage d'un tableau à l'autre : 5 effets, à tour de rôle */
-function passage(t){S.T.slice(1).concat(S.R2).forEach((b,i)=>{const d=Math.abs(t-b)/.34;if(d>=1)return;const k=io(1-d),n=(S.e.recit+i*2)%5;X.fillStyle='#160b30';
+function passage(t){S.T.slice(1).concat(S.R2).forEach((b,i)=>{const d=Math.abs(t-b)/.34;if(d>=1)return;const k=io(1-d),n=(S.V.n+i*2)%5;X.fillStyle='#160b30';
  if(n===0||n===3){X.beginPath();X.rect(0,0,W,H);const r=(1-k)*H*.75,m=n?10:40;for(let j=m;j>=0;j--){const a=j/m*2*PI-PI/2,z=n&&j%2?r*.5:r;X.lineTo(540+Math.cos(a)*z*(n?1.5:1),H*.5+Math.sin(a)*z*(n?1.5:1))}X.closePath();X.fill('evenodd')}
  else if(n===1){for(let j=0;j<9;j++){const w=(H+W)/9;X.save();X.translate(0,0);X.rotate(-.5);X.fillRect(-W,j*w-200,W*3.2,w*k+1);X.restore()}}
  else if(n===2){for(let j=0;j<22;j++)nuage(W*rnd(j+3)+(j%2?1:-1)*(1-k)*1100,H*(j/21),520*(.7+.5*rnd(j)),'#ffffff','#c9d3f0',1);if(k>.96){X.fillStyle='#eef2ff';X.fillRect(0,0,W,H)}}
  else for(let j=0;j<8;j++){const z=cl(k*1.6-j*.08);X.fillRect(j%2?W*(1-z):0,j*H/8,W*z,H/8+1)}})}
-function narration(t){for(const p of S.nar){const a=io(pr(t,p.a,p.a+.3))*(1-io(pr(t,p.b-.25,p.b)));if(a<=0)continue;X.save();X.globalAlpha=a;X.font=`800 43px ${DM}`;const m=p.s.replace(/ ([»!?:;])/g,'\u00a0$1').replace(/« /g,'«\u00a0').split(' '),l=[''];for(const w of m){const z=l[l.length-1]+(l[l.length-1]?' ':'')+w;if(X.measureText(z).width>880&&l[l.length-1])l.push(w);else l[l.length-1]=z}
-  if(l.length===2&&l[1].length<14){const z=(l[0]+' '+l[1]).split(' '),c=Math.ceil(z.length/2);l[0]=z.slice(0,c).join(' ');l[1]=z.slice(c).join(' ')}
-  const w=Math.max(...l.map(z=>X.measureText(z).width))+76,h=l.length*56+38,y=H-BAS-232-h+(1-a)*24;rr(540-w/2,y,w,h,34,'rgba(16,9,38,.84)','rgba(255,215,120,.55)',3);X.fillStyle='#fff';X.textAlign='center';X.textBaseline='middle';l.forEach((z,i)=>X.fillText(z,540,y+49+i*56));X.restore()}}
-function render(t){
- if(t<S.R2)return renderRecit(t);
+function render(t){peindre(t);X.setTransform(o.width/W,0,0,o.height/H,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';MG.signature(X,H)}
+function peindre(t){
+ if(t<S.R2||S.TOTAL===S.ep.duree)return renderEpisode(Math.min(t,S.ep.duree-.001));
  const e=S.e,C=S.C,T=t;let cam=keys(t,S.cam).slice();const [ku,kv,ks]=keys(t,S.path);
  const fk=S.combat?S.FIN||S.FUITE+1:0;
  let dark=S.combat?io(pr(t,S.day(S.nj/2),S.OI))*.55+io(pr(t,S.OI,S.OI+1.4))*.45:SOIR[S.V.repos][1]*(e.type==='conges'?.6:1)*io(pr(t,S.R-.3,S.R+1.6))*(1-io(pr(t,S.PAN-.2,S.PAN+1)));
@@ -450,7 +440,7 @@ function habillage(t,e,C,cine,EL,EV,fk){const yh=HAUT+82;
  passage(t);
  /* titre */
  let a=io(pr(t,.25,.9))*(1-io(pr(t,2.5,3)));if(a>0){const y=H*.47,g=X.createLinearGradient(0,y-340,0,y+340);g.addColorStop(0,'rgba(10,6,30,0)');g.addColorStop(.5,`rgba(10,6,30,${.66*a})`);g.addColorStop(1,'rgba(10,6,30,0)');X.fillStyle=g;X.fillRect(0,y-340,W,680);
-  txt('La Saga de Kitsune',540,y-135,58,{col:'#ffd76a',a});txt(e.titre,540,y-25,112,{col:orC(112),a,sc:bk(pr(t,.25,.95))});txt(`Épisode ${e.numero}`,540,y+90,64,{a:a*pr(t,.8,1.2)});txt('Semaine du '+Saga.periode(e),540,y+172,44,{f:DM,w:'700',a:a*pr(t,1.1,1.5),st:8});if(S.V.fete)txt(FETES[S.V.fete],540,y+252,54,{a:a*pr(t,1.3,1.6),col:'#ffb3d1',sc:bk(pr(t,1.3,1.7))})}
+  txt('La Saga de Kitsune',540,y-135,58,{col:'#ffd76a',a});txt(e.titre,540,y-25,112,{col:orC(112),a,sc:bk(pr(t,.25,.95))});txt('Semaine '+e.numero,540,y+90,64,{a:a*pr(t,.8,1.2)});txt('Semaine du '+Saga.periode(e),540,y+172,44,{f:DM,w:'700',a:a*pr(t,1.1,1.5),st:8});if(S.V.fete)txt(FETES[S.V.fete],540,y+252,54,{a:a*pr(t,1.3,1.6),col:'#ffb3d1',sc:bk(pr(t,1.3,1.7))})}
  /* bandeau du haut et jours */
  const hud=io(pr(t,S.D0-.5,S.D0))*(1-io(pr(t,S.PAN-.5,S.PAN)))*(1-cine);if(hud>0){X.save();
   const sum=e.jours.reduce((s,j)=>s+j.x,0)||1,av=(d,r)=>io(pr(t,S.day(d)+r,S.day(d)+r+.75)),tot=e.jours.reduce((s,j,d)=>s+j.h*(d<S.nj?av(d,.12):0),0),sup=e.hs*e.jours.reduce((s,j,d)=>s+j.x*(d<S.nj?pr(t,S.day(d)+1.1,S.day(d)+1.6):0),0)/sum,ar=x=>hh(Math.floor(x+.01)),fini=t>S.day(S.nj)-.1;
@@ -466,7 +456,6 @@ function habillage(t,e,C,cine,EL,EV,fk){const yh=HAUT+82;
  /* grande évolution : bandes de cinéma, nom de la forme */
  if(cine>0){const b=H*.055*cine;X.fillStyle='#000';X.fillRect(0,0,W,b);X.fillRect(0,H-b,W,b);const q0=pr(t,S.E0+.9,S.E0+1.4)*(1-pr(t,EV-1,EV-.6)),y=H*.18;if(q0>0)txt(e.nivApres.n>=46?'Le rang ultime approche…':'Quelque chose s’éveille…',540,y,60,{a:q0,col:`rgb(${EL[1]})`});
   if(t>EV+.25){const d=t-EV-.25,al=1-pr(t,EV+3.3,EV+3.8);txt('ÉVOLUTION',540,y-70,64,{a:al*pr(d,0,.3),col:'#fff'});txt(NOMS[e.forme],540,y+30,120,{a:al,sc:bk(pr(d,.1,.55)),col:orC(120)});txt(`Rang ${LIGUES[e.forme]} · forme ${e.forme} sur 10`,540,y+128,48,{f:DM,w:'800',a:al*pr(d,.7,1.1),st:8,col:`rgb(${EL[1]})`})}}
- narration(t);
  /* textes d'action */
  for(const p of S.pop){const k=pr(t,p.a,p.a+.28),f=1-pr(t,p.b-.3,p.b);if(k>0&&f>0)txt(p.s,540,Math.max(p.y*H,HAUT+225)-(p.up||0)*pr(t,p.a,p.b),p.sz,{sc:bk(k),a:f,col:p.col,stc:p.stc||'#1a0f2e'})}
  cartesGagnees(t);
@@ -511,7 +500,7 @@ function kitsune3d(o){const{t,form,kx,ky,jy,kh,rot,es,vk,dark,cine,aa,wp,fant,ev
  if(cine>0&&S.EVO){if(t<EV){q.accroupi=Math.max(q.accroupi,.35*pr(t,S.E0+.6,S.E0+1.4)*(1-pr(t,EV-1.2,EV)));q.salut=pr(t,EV-1.6,EV)*.7;q.tour+=ei(pr(t,S.E0+2.2,EV))*6*PI}else{q.tour+=2*PI*(eo(pr(t,EV,EV+1.5))-1)+.28*Math.sin((t-EV)*1.1)*pr(t,EV+1.2,EV+1.8);q.salut=b(EV-.1,EV,EV+1.4,EV+2.2)*.95}q.vent=1.4*cine}
  const l=LUM3[e.decor]||LUM3['fox-bg'],feu=soir&&V.repos===0?soir*(.8+.2*Math.sin(t*11)):0,m=METEO[V.ciel]||METEO.clair,ns=(m.ton[0]+m.ton[1])/2;
  const lu={c:feu>.3?0xffb060:dark>.4?0xd8c8ff:l[0],i:(1.9-.7*dark)*(.55+.45*ns)+feu*.8,k:dark>.3||cine>.4?(cine>.4?parseInt(EL[0].split(',').map(v=>(+v).toString(16).padStart(2,'0')).join(''),16):0xa060ff):l[1],j:1.3+2.2*Math.max(dark,cine),e:(.62-.20*dark)*(.6+.4*ns)};
- const z=kh*K3.V*1.03/(HAUT3[form]||1)*es,n=Math.max(400,Math.min(FILM?1100:1000,Math.ceil(z*o_ech()/200)*200));if(n!==t3)K3.taille(t3=n);
+ const z=kh*K3.V*1.03/(HAUT3[form]||1)*es,n=t3;
  if(!K3.rendre(form,q,lu))return;
  if(tamp.width!==n){tamp.width=tamp.height=n}const teint=(c,a)=>{TX.globalCompositeOperation='copy';TX.globalAlpha=1;TX.drawImage(K3.toile,0,0);TX.globalCompositeOperation='source-atop';TX.globalAlpha=a;TX.fillStyle=c;TX.fillRect(0,0,n,n);TX.globalAlpha=1};
  const pose=(img,x,y,a,rr,k=1)=>{X.save();X.globalAlpha=a;X.translate(x,y);X.rotate(rr);X.drawImage(img,-z*k/2,-z*k*K3.pied,z*k,z*k);X.restore()};
@@ -530,14 +519,8 @@ function orchestre(c,sortie,t0,de){
  const osc=(t,f,d,g,type='sine',f2,att=.008)=>{t+=t0;if(t<t0+de)return;const s=c.createOscillator(),a=c.createGain();s.type=type;s.frequency.setValueAtTime(f,t);if(f2)s.frequency.exponentialRampToValueAtTime(f2,t+d);env(a,t,[[att,g],[d*.35,g*.35],[d,0]]);s.connect(a).connect(sortie);s.start(t);s.stop(t+d+.02);out.push(s)};
  const souffle=(t,d,g,f1,f2,att=.01,Q=.8)=>{t+=t0;if(t<t0+de)return;const s=c.createBufferSource(),b=c.createBiquadFilter(),a=c.createGain();s.buffer=nz;s.loop=true;b.type='bandpass';b.Q.value=Q;b.frequency.setValueAtTime(f1,t);b.frequency.exponentialRampToValueAtTime(f2,t+d);env(a,t,[[att,g],[d,0]]);s.connect(b).connect(a).connect(sortie);s.start(t,rnd(t)*1.5);s.stop(t+d+.02);out.push(s)};
  const piece=(t,k=1,g=.09)=>{osc(t,1976*k,.07,g);osc(t+.06,2637*k,.32,g)},pas=t=>{souffle(t,.12,.32,1500,500);osc(t,90,.09,.16,'sine',50)},coup=(t,g=1)=>{osc(t,150,.5,.75*g,'sine',38);souffle(t,.3,.7*g,900,180)},lame=t=>{osc(t,2310,.6,.09);osc(t,3470,.5,.07);souffle(t-.2,.32,.4,500,3600,.16)},grogne=(t,d=1)=>{osc(t,62,d,.22,'sawtooth',44,d*.35);osc(t,93,d,.10,'square',60,d*.35);souffle(t,d,.3,260,120,d*.4)},note=(t,m,d=1.5,g=.09)=>{osc(t,n(m),d,g,'triangle');osc(t,n(m)*2,d*.6,g*.3)},nappe=(t,ms,d,g=.05)=>ms.forEach(m=>{osc(t,n(m),d,g,'triangle',0,1.1);osc(t,n(m)*1.004,d,g*.6,'sine',0,1.3)});
- const e=S.e;[74,78,81,86].forEach((m,i)=>note(.5+i*.14,m,1.4,.10));nappe(0,[50,57,62,66],S.D0+3);
- S.T.forEach((x,i)=>{if(i)souffle(x-.3,.6,.35,300,2400,.25)});S.hits.forEach(x=>{souffle(x-.25,.3,.5,400,2600,.2);coup(x);lame(x)});if(S.boss){grogne(S.T[1]+.3,1.6);nappe(S.T[1],[38,44,50],S.T[3]-S.T[1]+.5,.07)}
- {const G=[[62,64,66,69,71,74,76],[60,62,63,67,70,72,75],[59,62,64,66,69,71,74],[64,66,68,71,73,76,78]][e.recit%4],p=[.36,.28,.42,.32][(e.recit>>2)%4];for(let i=0,t=3.2;t<S.R2-.4;t+=p,i++)if(rnd(i*3+e.recit*7)>.34&&!(S.boss&&t>S.T[1]&&t<S.T[3]))note(t,G[Math.floor(rnd(i+e.recit*11)*7)]+(rnd(i+5)>.8?12:0),.9,.038)}
-nappe(S.D0+2.5,[47,54,59,62],S.nj*S.DD);
- for(let d=0;d<S.nj;d++)for(let i=0,k=Math.min(8,Math.ceil(e.jours[d].x*(e.hs?1:0)));i<k;i++){piece(S.day(d)+.4+i*.08,1+i*.06);piece(S.day(d)+1.6+i*.08,1.5,.035)}
+ const e=S.e;MG.son(c,sortie,t0,de,S.ep).forEach(x=>out.push(x));if(S.TOTAL===S.ep.duree)return out;
  if(S.combat){nappe(S.OI,[38,44,50],S.R-S.OI+1,.075);grogne(S.OI+.1,1.8);coup(S.OI,.5);S.M.forEach(x=>{grogne(x-.5,.7);souffle(x-.25,.32,.5,400,2200,.18);coup(x)});S.K.forEach((x,i)=>{const s=S.sty[i];if(s===2){osc(x-.6,300,.55,.12,'sine',1200,.4);souffle(x,.5,.7,1400,200)}else if(s===5){osc(x-.8,1200,.75,.09,'sine',180,.1);coup(x,1.2)}else if(s===6){for(let j=0;j<4;j++)souffle(x-.12+j*.1,.3,.8,3200,300,.004,.4)}else if(s===7||s===8){for(let j=0;j<6;j++)lame(x-.3+j*.08)}else lame(x);coup(x,.7)})}
- else{nappe(S.R-.5,e.type==='conges'?[55,62,66,71,74]:[50,57,62,66],S.R2-S.R+1.5,.06);if(e.hs)for(let i=0;i<14;i++)piece(S.R+.4+rnd(i+3)*1.8,.8+rnd(i)*.8,.035)}
- if(e.victoire)[62,66,69,74,78,81].forEach((m,i)=>note(S.R+.3+i*.2,m,1.5,.075));else{nappe(S.R,[45,52,57],5,.07);}
  if(S.XP){for(let i=0;i<9;i++)osc(S.XP+.4+i*.15,520+i*75,.14,.06,'triangle');if(S.NIV)[74,78,81,86].forEach((m,i)=>note(S.NIV+i*.07,m,1.2,.10))}
  if(S.CA)S.cartes.forEach((c,i)=>{const t=S.CA+i*S.DC,n=Cartes.RAR[Cartes.de(c).rarity].e;souffle(t,.5,.4,2600,400,.1);osc(t+.55,240,.9,.05,'triangle',880,.6);souffle(t+1.35,.4,.45,500,4200,.18);coup(t+1.62,.25+.15*n);[74,78,81,86,90,93].slice(0,2+n).forEach((m,j)=>note(t+1.65+j*.09,m,1.5,.10));if(n>2)nappe(t+1.65,[62,66,69],2,.05)});
  if(S.EVO){const f=e.forme,E0=S.E0,EV=S.EVO;nappe(E0,[38,45,50],5.4,.085);osc(E0+.6,70,EV-E0-.6,.16,'sawtooth',420,EV-E0-1);osc(E0+1.5,220,EV-E0-1.5,.09,'sine',1760,EV-E0-2);souffle(E0+1,EV-E0-1,.45,200,5200,EV-E0-1.3);for(let i=0;i<12;i++)osc(E0+4.6*Math.pow(i/12,.55),60,.16,.30,'sine',42);
@@ -551,13 +534,12 @@ function couperSon(){sources.forEach(s=>{try{s.stop()}catch(e){}});sources=[];if
 
 /* ── lecteur ── */
 let EPS=[],ep=null,jeu=false,pause=false,t0=0,tn=0,raf=0,qual=1,lent=0,prec=0,moy=33,basTemps=0;
-function taille(){const r=$('scene').getBoundingClientRect();if(!r.width)return;H=Math.round(cl(W*r.height/r.width,1500,2500));const f=W/r.width,cs=getComputedStyle($('barre'));HAUT=FILM?40:parseFloat(cs.paddingTop)*f+44*f+4;BAS=FILM?60:Math.max(20,parseFloat(getComputedStyle($('fin')).paddingBottom)*f-10);
+function taille(){if(EXPORT)return;const r=$('scene').getBoundingClientRect();if(!r.width)return;H=Math.round(cl(W*r.height/r.width,1500,2500));const f=W/r.width,cs=getComputedStyle($('barre'));HAUT=FILM?40:parseFloat(cs.paddingTop)*f+44*f+4;BAS=FILM?60:Math.max(20,parseFloat(getComputedStyle($('fin')).paddingBottom)*f-10);
  const dp=FILM?W/r.width:Math.min(window.devicePixelRatio||1,2.4)*qual;o.width=Math.round(r.width*dp);o.height=Math.round(r.height*dp);const g=FILM?1:Math.min(1,900/o.width);gc.width=Math.round(o.width*g);gc.height=Math.round(o.height*g)}
 function boucle(ms){if(!jeu)return;raf=requestAnimationFrame(boucle);if(pause)return;const t=(ms-t0)/1000;tn=t;
  const d=ms-prec;prec=ms;
- /* fluidité : 30 images par seconde suffisent (l'iPhone s'y limite en mode économie d'énergie). En dessous de 22, l'image s'allège par paliers ;
-    la 3D ne laisse la place au dessin que si, tout allégé, on reste sous 8 images par seconde pendant 6 secondes. */
- if(d>0&&d<400){moy+=(d-moy)*.06;if(moy>45&&qual>.42){lent+=d;if(lent>1300){qual*=.8;lent=0;moy=33;taille()}}else lent=Math.max(0,lent-d);if(moy>125&&qual<=.42){basTemps+=d;if(basTemps>6000)k3ko=true}else basTemps=0}
+ /* fluidité : 30 images par seconde suffisent (l'iPhone s'y limite en mode économie d'énergie). En dessous de 22, l'image s'allège par paliers. */
+ if(d>0&&d<400){moy+=(d-moy)*.06;if(moy>45&&qual>.42){lent+=d;if(lent>1300){qual*=.8;lent=0;moy=33;taille();MG.fluide(qual)}}else lent=Math.max(0,lent-d);}
  if(t>=S.TOTAL){tn=S.TOTAL;render(S.TOTAL);fini();return}render(t)}
 async function lancer(x){if(x)ep=x;Cartes.fermer();ecran(null);if(!ep.exemple||ep.cartes)try{ep.cartes=Cartes.pour(ep,ep===EPS[EPS.length-1])}catch(e){ep.cartes=[]}$('bPause').style.display=$('bPasser').style.display='';$('bPause').textContent='❚❚';
  try{if(sonOn()){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}}catch(e){}
@@ -566,34 +548,48 @@ async function lancer(x){if(x)ep=x;Cartes.fermer();ecran(null);if(!ep.exemple||e
  taille();jeu=true;pause=false;lent=0;couperSon();cancelAnimationFrame(raf);const de=ep.extrait?ep.extrait(S):[0,S.TOTAL];S.TOTAL=de[1];raf=requestAnimationFrame(ms=>{t0=ms-de[0]*1000;prec=ms;jouerSon(de[0]);raf=requestAnimationFrame(boucle)})}
 /* ── Kitsune en 3D : formes disponibles, réglage, et retour au dessin si besoin ── */
 const EN3D=[1,2,3,4,5,6,7,8,9,10],HAUT3={4:.89,5:.91};let K3=null,k3ko=false,t3=0;const tamp=document.createElement('canvas'),TX=tamp.getContext('2d');
-const veut3d=()=>Saga.etat().d3!==false&&!k3ko,est3d=f=>!!(K3&&!k3ko&&veut3d()&&K3.pret(f));
+const est3d=f=>!!(K3&&K3.pret(f));
 /* le dessin de secours : toujours prêt, pour que Kitsune ne disparaisse jamais */
 const dessinSecours=f=>IMK[f]?0:new Promise(ok=>{const im=new Image();im.onload=()=>{IMK[f]=im;ok()};im.onerror=ok;im.src=kit(f)});
-let dern=[[],[]],relances=0;
-async function charger3d(L,M=[]){L=L.filter(f=>EN3D.includes(f));dern=[L,M];if(!veut3d()||!L.length)return;try{if(!K3){const m=await import('../js/kitsune-3d.js');K3=await m.scene3d(t3=800);const moi=K3;K3.toile.addEventListener('webglcontextlost',ev=>{ev.preventDefault();if(K3!==moi)return;K3=null;console.warn('[Saga] 3D interrompue par le téléphone, on la relance');if(++relances<4)setTimeout(()=>{qual=Math.min(qual,.7);charger3d(...dern)},500)})}K3.liberer(L.concat(M));await Promise.all(L.map(f=>K3.charger(f,IM+'saga3d/kitsune-'+f+'.glb')).concat(M.map(f=>K3.monstre(f,IM+'saga3d/'+f+'.glb').catch(()=>{}))));for(const f of L)await K3.chauffer(f)}catch(e){console.warn('[Saga] 3D indisponible, dessin utilisé',e)}}
-async function charger(e){if(!gl)throw Error('WebGL2 absent');k3ko=false;relances=0;basTemps=0;if(!PB)monter();S=scenario(e);{const g=new Set(decorsDe(S.sc).flatMap(n=>[imD(n),imR(n)]));for(const n in tex)if(n.includes('/decor-')&&!g.has(n)){gl.deleteTexture(tex[n]);delete tex[n]}}if(S.cartes.length)IMC=await Cartes.preparer(S.cartes);const f=[IM+e.decor+'.jpg',IM+e.decor+'-depth.png',kit(e.forme)];if(e.evolution)f.push(kit(e.formeAvant));await Promise.all(f.map(n=>load(n)).concat(load(BR,1),[e.forme,e.formeAvant].filter(Boolean).map(dessinSecours),piecesDe(S.sc).map(chargePiece),decorsDe(S.sc).flatMap(n=>[load(imD(n),2),load(imR(n),2)].map(p=>p.catch(()=>{}))),charger3d(e.evolution?[e.formeAvant,e.forme]:[e.forme],besoins(S.sc))));if(document.fonts)await Promise.race([Promise.all([document.fonts.load('60px Lilita','É')]),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})}
+let MG=null;
+async function moteur(){if(MG)return MG;const m=await import('../js/saga-manga.js');const x=await m.manga('../',FILM?1200:(navigator.deviceMemory||8)<4?800:1000);x.E.toile.addEventListener('webglcontextlost',ev=>{ev.preventDefault();console.warn('[Saga] 3D interrompue par le téléphone');if(jeu&&MG===x){MG=null;K3=null;arreter();$('fin').classList.add('on')}else MG=K3=null});K3=x.E.scene;t3=x.E.taille;return MG=x}
+async function charger(e,sansHeures){if(!gl)throw Error('WebGL2 absent');if(!PB)monter();await moteur();S=scenario(e,sansHeures);MG.fluide(qual);
+ if(S.cartes.length)IMC=await Cartes.preparer(S.cartes);const f=[IM+e.decor+'.jpg',IM+e.decor+'-depth.png',kit(e.forme)];if(e.evolution)f.push(kit(e.formeAvant));
+ await Promise.all(f.map(n=>load(n)).concat(load(BR,1),MG.charger(S.ep,[...new Set([e.forme,e.formeAvant])])));if(document.fonts)await Promise.race([document.fonts.load('60px Lilita','É'),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})}
 function fini(){jeu=false;if(ep.extrait)couperSon();cancelAnimationFrame(raf);$('bPause').style.display=$('bPasser').style.display='none';$('fin').classList.add('on');$('lecture').textContent=dire()}
-function dire(){return `Épisode ${ep.numero}, ${ep.titre}. `+S.lignes.map(l=>l[0]+' : '+l[1]).join('. ')+'. '+S.conseil+'.'}
-function secours(e){jeu=false;console.warn('[Saga]',e);if(!S)S=scenario(ep);$('aSous').innerHTML='';const p=document.createElement('span');p.textContent='L’animation ne peut pas s’afficher sur cet appareil. Voici ta semaine : '+S.lignes.map(l=>l[0].toLowerCase()+' '+l[1]).join(', ')+'.';$('aSous').appendChild(p);$('bJouer').style.display='none';$('accueil').classList.add('on')}
+function dire(){return `${ep.titre}. `+S.lignes.map(l=>l[0]+' : '+l[1]).join('. ')+'. '+S.conseil+'.'}
+function secours(e){jeu=false;console.warn('[Saga]',e);S=S||{lignes:[['Semaine',hh(ep.total)],['Heures sup',ep.hs?hh(ep.hs):'aucune']]};$('aSous').innerHTML='';const p=document.createElement('span');p.textContent='L’animation ne peut pas s’afficher sur cet appareil. Voici ta semaine : '+S.lignes.map(l=>l[0].toLowerCase()+' '+l[1]).join(', ')+'.';$('aSous').appendChild(p);$('bJouer').style.display='none';$('accueil').classList.add('on')}
 function mettrePause(v){if(!jeu||pause===v)return;pause=v;$('bPause').textContent=v?'▶':'❚❚';$('bPause').setAttribute('aria-label',v?'Reprendre':'Pause');if(v){try{AC&&AC.suspend()}catch(e){}}else{const m=performance.now();t0=m-tn*1000;prec=m;try{AC&&AC.resume()}catch(e){}}}
+/* ── télécharger l'épisode : le téléphone refait le film image par image et l'enregistre en .mp4, rien n'est envoyé ── */
+function choixVideo(){const v=$('video');v.textContent='';v.classList.add('on');const el=(t,k,x)=>{const n=document.createElement(t);if(k)n.className=k;if(x!==undefined)n.textContent=x;v.append(n);return n},sort=()=>v.classList.remove('on');
+ el('h2','titre','Télécharger l’épisode');el('p','sous','Avec tes heures et ton bilan, ou seulement l’histoire si tu veux la partager ?');
+ const a=el('button','gros','🎬 Seulement l’histoire'),b=el('button','petit','📊 Avec mes heures et mon bilan'),c=el('button','petit','Annuler');a.onclick=()=>filmer(true);b.onclick=()=>filmer(false);c.onclick=sort;}
+async function filmer(sansHeures){const v=$('video');v.textContent='';const el=(t,k,x)=>{const n=document.createElement(t);if(k)n.className=k;if(x!==undefined)n.textContent=x;v.append(n);return n};
+ el('h2','titre','Je prépare ta vidéo');const inf=el('p','sous','Garde l’appli ouverte, l’écran allumé.'),j=el('div','jauge'),i=document.createElement('i');i.style.width='0%';j.append(i);const an=el('button','petit','Annuler');let stop=false,veille=null;an.onclick=()=>{stop=true};
+ const e=ep,ta=[o.width,o.height,H,HAUT,BAS],SA=S;arreter();try{veille=await navigator.wakeLock.request('screen')}catch(x){}
+ try{const m=await import('../js/saga-video.js');await charger(e,sansHeures);H=1920;HAUT=60;BAS=40;gc.width=1080;gc.height=1920;EXPORT=true;
+  const f=await m.enregistrer({canvas:o,largeur:1080,hauteur:1920,duree:S.TOTAL,image:t=>render(t),son:(c,g)=>orchestre(c,g,0,0),avance:k=>{i.style.width=Math.round(k*100)+'%';inf.textContent=Math.round(k*100)+' %. Garde l’appli ouverte, l’écran allumé.'},arret:()=>stop});
+  v.textContent='';if(!f){v.classList.remove('on')}else{const nom='kitsune-'+e.ep+'.mp4',F=new File([f.blob],nom,{type:'video/mp4'});el('h2','titre','Ta vidéo est prête');el('p','sous',Math.max(1,Math.round(f.blob.size/1e6))+' Mo'+(f.son?'':', sans le son : ton téléphone ne sait pas l’enregistrer')+'.');const g=el('button','gros','⬇ Enregistrer ou partager');g.onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[F]})){await navigator.share({files:[F],title:e.titre});return}}catch(x){if(x&&x.name==='AbortError')return}const a=document.createElement('a');a.href=URL.createObjectURL(F);a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};const q=el('button','petit','Fermer');q.onclick=()=>v.classList.remove('on')}
+ }catch(x){console.warn('[Saga] vidéo',x);v.textContent='';el('h2','titre','Vidéo impossible ici');el('p','sous','Ce téléphone ou ce navigateur ne sait pas encore fabriquer la vidéo. Mets-le à jour, ou utilise l’enregistrement d’écran.');const q=el('button','petit','Fermer');q.onclick=()=>v.classList.remove('on')}
+ finally{EXPORT=false;try{veille&&veille.release()}catch(x){}try{if(MG)await charger(e)}catch(x){S=SA}taille();tn=S.TOTAL;render(S.TOTAL);$('fin').classList.add('on')}}
+let EXPORT=false;
 function ecran(n){for(const i of['accueil','fin','liste'])$(i).classList.toggle('on',i===n);}
-function accueil(e){ep=e;arreter();ecran('accueil');$('fond').style.backgroundImage=`linear-gradient(180deg,rgba(11,6,24,.35) 0%,rgba(11,6,24,0) 30%,rgba(11,6,24,.45) 58%,rgba(11,6,24,.96) 82%),url(${IM+e.decor}.jpg)`;$('heros').src=kit(e.evolution?e.formeAvant:e.forme);$('aNum').textContent=(e.exemple?'Épisode d’exemple':'Épisode '+e.numero)+' · niveau '+e.nivAvant.n;$('aTitre').textContent=e.titre;{const n=Cartes.nouvelles(),g=Cartes.gagnees().length;$('bCartes').textContent='🃏 Mes cartes · '+g+' sur '+Cartes.tout().length+(n&&!e.exemple?' · '+n+(n>1?' nouvelles':' nouvelle'):'')}
+function accueil(e){ep=e;arreter();ecran('accueil');$('fond').style.backgroundImage=`linear-gradient(180deg,rgba(11,6,24,.35) 0%,rgba(11,6,24,0) 30%,rgba(11,6,24,.45) 58%,rgba(11,6,24,.96) 82%),url(${IM+e.decor}.jpg)`;$('heros').src=kit(e.evolution?e.formeAvant:e.forme);{const x=SagaEp.de(e.ep);$('aNum').textContent=e.exemple?'Épisode d’exemple · '+x.sous:x.sous}$('aTitre').textContent=e.titre;{const n=Cartes.nouvelles(),g=Cartes.gagnees().length;$('bCartes').textContent='🃏 Mes cartes · '+g+' sur '+Cartes.tout().length+(n&&!e.exemple?' · '+n+(n>1?' nouvelles':' nouvelle'):'')}
  $('aSous').textContent=e.exemple?'Pas encore d’heures dans tes compteurs. Voici ce que donnerait une semaine de 50 h.':'Semaine du '+Saga.periode(e)+' · '+Saga.resume(e);$('bJouer').style.display=''}
 function arreter(){jeu=false;pause=false;cancelAnimationFrame(raf);couperSon();$('bPause').style.display=$('bPasser').style.display='none'}
-const ICO={calme:'🔥',conges:'🏰',pieces:'📖',combat:'📖',boss:'📖',contingent:'📖'};
+const ICOE=e=>/^golem/.test(e.ep)?'🗂️':/^reveil/.test(e.ep)?'⏰':/^araignee/.test(e.ep)?'🕷️':/^hydre/.test(e.ep)?'🐉':/^ombre/.test(e.ep)?'🌑':/^gardien/.test(e.ep)?'🛡️':/^dragon/.test(e.ep)?'🔥':e.type==='conges'?'🏖️':'🍃';
 function liste(){const c=$('corps'),s=Saga.etat(),d=EPS[EPS.length-1];mettrePause(true);c.textContent='';const el=(t,k,x)=>{const n=document.createElement(t);if(k)n.className=k;if(x!==undefined)n.textContent=x;return n};
  if(d){const p=el('div');p.id='perso';const im=el('img');im.src=kit(d.forme);im.alt='';const b=el('div');b.style.flex=1;b.append(el('b','',`Niveau ${d.nivApres.n} · forme ${d.forme} sur 10`));const j=el('div','jauge'),i=el('i');i.style.width=Math.round(d.nivApres.dans/d.nivApres.besoin*100)+'%';j.append(i);b.append(j,el('small','',`${(d.nivApres.besoin-d.nivApres.dans).toLocaleString('fr-FR')} XP avant le niveau ${d.nivApres.n+1} · énergie ${d.energie} %`));p.append(im,b);c.append(p)}
  if(d){c.append(el('div','sais','Ses évolutions'));const g=el('div');g.id='formes';for(let f=1;f<=10;f++){const ok=f<=d.forme,b=el('button',ok?'':'non'),i=el('img');i.src=kit(f);i.alt='';b.append(i,el('small','',ok?NOMS[f]:'Niveau '+(f*5-4)));b.disabled=!ok||f===1;if(ok&&f>1){b.setAttribute('aria-label','Revoir l’évolution : '+NOMS[f]);b.onclick=()=>revoirForme(f)}g.append(b)}c.append(g)}
  {const b=el('button','petit','🃏 Mes cartes · '+Cartes.gagnees().length+' sur '+Cartes.tout().length);b.style.cssText='width:100%;margin:4px 0 6px';b.onclick=()=>Cartes.album();c.append(b)}
- let sa=0;for(const e of EPS.slice().reverse().slice(0,120)){if(e.saison!==sa){sa=e.saison;c.append(el('div','sais','Saison '+sa))}const b=el('button','ep'),ic=el('span','ic',e.boss?'👁️':ICO[e.type]);ic.style.backgroundImage=`linear-gradient(rgba(10,5,25,.35),rgba(10,5,25,.35)),url(${IM+e.decor}.jpg)`;const t=el('span','t');t.append(el('b','',`${e.numero}. ${e.titre}`),el('small','',Saga.periode(e)+' · '+Saga.resume(e)+(e.evolution?' · évolution !':'')));b.append(ic,t);if(!e.exemple&&e===d&&(!s.vu||s.vu<e.cle))b.append(el('span','neuf','Nouveau'));b.onclick=()=>{arreter();lancer(e)};c.append(b)}
+ let sa=0;for(const e of EPS.slice().reverse().slice(0,120)){if(e.saison!==sa){sa=e.saison;c.append(el('div','sais','Saison '+sa))}const b=el('button','ep'),ic=el('span','ic',ICOE(e));ic.style.backgroundImage=`linear-gradient(rgba(10,5,25,.35),rgba(10,5,25,.35)),url(${IM+e.decor}.jpg)`;const t=el('span','t');t.append(el('b','',e.titre),el('small','',(e.chapitre?SagaEp.de(e.ep).sous+' · ':'')+Saga.periode(e)+' · '+Saga.resume(e)+(e.evolution?' · évolution !':'')));b.append(ic,t);if(!e.exemple&&e===d&&(!s.vu||s.vu<e.cle))b.append(el('span','neuf','Nouveau'));b.onclick=()=>{arreter();lancer(e)};c.append(b)}
  if(!EPS.length||EPS[0].exemple)c.append(el('p','note','Tes épisodes apparaîtront ici dès que tu auras noté des heures dans le compteur annuel ou les heures mensualisées et que la semaine sera terminée.'));
  const op=el('button','opt');op.setAttribute('role','switch');const z=()=>op.setAttribute('aria-checked',Saga.etat().actif===true?'true':'false');z();const sp=el('span','','M’annoncer les nouveaux épisodes');sp.append(el('small','','Une petite fenêtre dans le menu, une fois par semaine au plus'));op.append(sp,el('i','sw'));op.onclick=()=>{Saga.maj({actif:Saga.etat().actif!==true});z()};c.append(op);
- {const o3=el('button','opt');o3.setAttribute('role','switch');const y=()=>o3.setAttribute('aria-checked',Saga.etat().d3!==false?'true':'false');y();const u=el('span','','Kitsune en 3D');u.append(el('small','','À couper si l’animation n’est pas fluide : le dessin revient'));o3.append(u,el('i','sw'));o3.style.marginTop='0';o3.onclick=()=>{Saga.maj({d3:Saga.etat().d3===false});k3ko=false;y()};c.append(o3)}
  c.append(el('p','note','Le jeu lit tes heures sans jamais les modifier. L’XP vient de tes heures sup, comme dans Fox ; l’énergie, elle, ne remonte qu’avec le repos. Les journées sont estimées : ta base répartie sur 5 jours, plus ce que tu as noté.'));ecran('liste')}
 function revoirForme(f,suite){const e=JSON.parse(JSON.stringify(Saga.exemple()));Object.assign(e,{type:'calme',hs:0,limites:[],tranches:[],evolution:true,forme:f,formeAvant:f-1,xp:100,nivApres:{n:f*5-4,dans:0,besoin:1000},titre:NOMS[f],exemple:true,extrait:S=>[S.E0-.2,S.EVO+3.2]});e.v.ciel='clair';e.v.fete=null;const av=ep;arreter();return lancer(e).then(()=>{if(!suite)ep.retour=av})}
 function son(v){$('bSon').textContent=v?'🔊':'🔇';$('bSon').setAttribute('aria-label',v?'Couper le son':'Mettre le son')}
 $('bSon').onclick=()=>{const v=!sonOn();Saga.maj({son:v});son(v);if(jeu){if(v)jouerSon(tn);else couperSon()}};
-$('bJouer').onclick=()=>lancer();$('bCartes').onclick=()=>Cartes.album();$('bRevoir').onclick=()=>lancer();$('bAutres').onclick=$('bListe').onclick=liste;
+$('bJouer').onclick=()=>lancer();$('bCartes').onclick=()=>Cartes.album();$('bVideo').onclick=()=>choixVideo();$('bRevoir').onclick=()=>lancer();$('bAutres').onclick=$('bListe').onclick=liste;
 $('bFermer').onclick=()=>{if(jeu){ecran(null);mettrePause(false)}else if(S&&tn>=S.TOTAL)ecran('fin');else accueil(ep)};
 $('bPause').onclick=()=>mettrePause(!pause);$('bPasser').onclick=()=>{if(!jeu)return;if(ep.extrait){tn=S.TOTAL;return fini()}if(pause)mettrePause(false);couperSon();t0=performance.now()-S.PAN*1000;tn=S.PAN;jouerSon(S.PAN)};
 $('bRetour').onclick=()=>{arreter();location.href=QS.get('de')==='fox'?'index.html':'../menu.html'};
