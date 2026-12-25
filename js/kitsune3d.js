@@ -14,7 +14,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { mergeVertices } from './vendor/BufferGeometryUtils.js';
-import { atelier, cale1, FORMES3D, HAUTEUR } from './kitsune-3d.js';   // 22/12/2026 : Kitsune modélisé en 3D (images/saga3d/kitsune-N.glb)
+import { atelier, FORMES3D, HAUTEUR } from './kitsune-3d.js';   // 22/12/2026 : Kitsune modélisé en 3D (images/saga3d/kitsune-N.glb)
 
 const LS = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 
@@ -402,9 +402,7 @@ function renardScene(img, centre, D){
               #include <colorspace_fragment>
               gl_FragColor = vec4(gl_FragColor.rgb * t.a * uAlpha, t.a * uAlpha); }` }));
         M3.mesh.renderOrder = 5; M3.mesh.visible = false; D.scene.add(M3.mesh); }
-      const K1 = await M3.a.charger(p, new URL(`../images/saga3d/kitsune-${p}.glb`, location.href).href);
-      /* 25/12/2026 : forme 1, les feuilles du dessin ferment le vide entre la joue et les livres */
-      if (p === 1) try { const t = await new THREE.TextureLoader().loadAsync(new URL('../images/saga3d/peint/kitsune-1.webp', location.href).href); t.colorSpace = THREE.SRGBColorSpace; cale1(K1, { value: t }); } catch(e) {}
+      await M3.a.charger(p, new URL(`../images/saga3d/kitsune-${p}.glb`, location.href).href);
       await M3.a.chauffer(p); M3.etat[p] = 2;
     } catch(e) { console.warn('[Kitsune 3D] modèle indisponible, image gardée', p, e); M3.etat[p] = 3; } })();
   }

@@ -1,6 +1,6 @@
 /* SimulHeures — La Saga de Kitsune : les modèles 3D rendus comme les illustrations (24/12/2026)
    Les couleurs peintes du modèle sont gardées telles quelles, avec une lumière douce. */
-import * as T from './vendor/three.module.min.js';import{atelier,cale1}from'./kitsune-3d.js';
+import * as T from './vendor/three.module.min.js';import{atelier}from'./kitsune-3d.js';
 const MENT=.20;   /* bouche presque fermée : en dessous, le menton du modèle 1 se tord */
 /* Kitsune de face : l'illustration elle-même (images/saga3d/dessin), animée comme une marionnette. En px du dessin :
    t taille, h hauteur dans la scène, g et d les yeux [x,y,rayons], l lèvre du haut, b lèvre du bas, m menton */
@@ -30,17 +30,19 @@ export async function dessin(taille=1000,base='../'){
  const PEINTS=/^(kitsune-\d+|ami-(zenji|mizuki|mimizuku))$/,PR=1024;
  function profondeur(M,U){const s=new T.Scene(),d=new T.WebGLRenderTarget(PR,PR,{type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter}),m=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{Ca:U},vertexShader:'uniform vec3 Ca;varying float z;void main(){z=position.z;gl_Position=vec4((position.xy-Ca.xy)/Ca.z,-position.z*.4,1.);}',fragmentShader:'varying float z;void main(){gl_FragColor=vec4(z,0.,0.,1.);}'});
   for(const o of M){const x=new T.Mesh(o.geometry,m);x.frustumCulled=false;s.add(x)}r.setRenderTarget(d);r.setClearColor(0,0);r.clear();r.render(s,oc);r.setRenderTarget(null);m.dispose();return d}
- async function anime(K,n){const M=[];K.rac.traverse(o=>{if(o.isMesh)M.push(o)});let P=null;
-  if(PEINTS.test(n)){try{const t=await new T.TextureLoader().loadAsync(`${base}images/saga3d/peint/${n}.webp`);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const B=new T.Box3();for(const o of M){o.geometry.computeBoundingBox();B.union(o.geometry.boundingBox)}const c=B.getCenter(new T.Vector3()),z=B.getSize(new T.Vector3()),U={value:new T.Vector3(c.x,c.y,Math.max(z.x,z.y)*.52)},d=profondeur(M,U);P={Ca:U,De:{value:t},Pz:{value:d.texture}};K.De={value:t};K.jette=()=>{t.dispose();d.dispose()}}catch(e){console.warn('[Saga] dessin',n,e)}}
-  for(const o of M){const m=o.material,old=m.onBeforeCompile;if(m.map){m.map.anisotropy=8;m.map.needsUpdate=true}m.normalMap=null;m.metalnessMap=m.roughnessMap=null;
+ async function anime(K,n){const M=[],R=[];let P0=null;K.rac.traverse(o=>{if(o.isMesh)(o.name==='cou'?R:M).push(o)});
+  if(PEINTS.test(n)){try{const t=await new T.TextureLoader().loadAsync(`${base}images/saga3d/peint/${n}.webp`);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const B=new T.Box3();for(const o of M){o.geometry.computeBoundingBox();B.union(o.geometry.boundingBox)}const c=B.getCenter(new T.Vector3()),z=B.getSize(new T.Vector3()),U={value:new T.Vector3(c.x,c.y,Math.max(z.x,z.y)*.52)},d=profondeur(M,U);P0={Ca:U,De:{value:t},Pz:{value:d.texture}};K.jette=()=>{t.dispose();d.dispose()}}catch(e){console.warn('[Saga] dessin',n,e)}}
+  /* R : le morceau de tête ajouté à la forme 1, qui a ses propres couleurs */
+  for(const o of M.concat(R)){const P=R.includes(o)?null:P0,m=o.material;if(!P&&P0&&R.includes(o))m.color.setRGB(1.30,1.66,1.56);   /* plus clair, comme les joues du dessin */
+   const old=m.onBeforeCompile;if(m.map){m.map.anisotropy=8;m.map.needsUpdate=true}m.normalMap=null;m.metalnessMap=m.roughnessMap=null;
   m.onBeforeCompile=(h,g)=>{old&&old.call(m,h,g);Object.assign(h.uniforms,TO,P||{});
    h.vertexShader='varying vec3 vPo,vNo;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vPo=position;vNo=normal;');
-   h.fragmentShader='uniform vec3 omb,lux,con;varying vec3 vPo,vNo;\n'+(P?'uniform vec3 Ca;uniform sampler2D De,Pz;\n':'')+h.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+(P?`{vec2 q=(vPo.xy-Ca.xy)/Ca.z*.5+.5;float vis=smoothstep(-.035,-.018,vPo.z-texture2D(Pz,q).r)*smoothstep(.12,.42,normalize(vNo).z);diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(De,q).rgb,vis);}`:`{vec2 tp=1.3/vec2(textureSize(map,0));vec3 fl=(texture2D(map,vMapUv+vec2(tp.x,0.)).rgb+texture2D(map,vMapUv-vec2(tp.x,0.)).rgb+texture2D(map,vMapUv+vec2(0.,tp.y)).rgb+texture2D(map,vMapUv-vec2(0.,tp.y)).rgb)*.25;diffuseColor.rgb=max(vec3(0.),diffuseColor.rgb+(diffuseColor.rgb-fl)*.6);}`)).replace('#include <opaque_fragment>',`
+   h.fragmentShader='uniform vec3 omb,lux,con;varying vec3 vPo,vNo;\n'+(P?'uniform vec3 Ca;uniform sampler2D De,Pz;\n':'')+h.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+(P?`{vec2 q=(vPo.xy-Ca.xy)/Ca.z*.5+.5;float vis=smoothstep(-.035,-.018,vPo.z-texture2D(Pz,q).r)*smoothstep(.12,.42,normalize(vNo).z);diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(De,q).rgb,vis);}`:!m.map?'':`{vec2 tp=1.3/vec2(textureSize(map,0));vec3 fl=(texture2D(map,vMapUv+vec2(tp.x,0.)).rgb+texture2D(map,vMapUv-vec2(tp.x,0.)).rgb+texture2D(map,vMapUv+vec2(0.,tp.y)).rgb+texture2D(map,vMapUv-vec2(0.,tp.y)).rgb)*.25;diffuseColor.rgb=max(vec3(0.),diffuseColor.rgb+(diffuseColor.rgb-fl)*.6);}`)).replace('#include <opaque_fragment>',`
    {vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 vv=normalize(vViewPosition),al=diffuseColor.rgb;
     float d=dot(n,directionalLights[0].direction),s=smoothstep(-.8,.35,d);
     vec3 cl=al*mix(mix(omb,vec3(1.),.42),mix(vec3(1.),lux,.55)*1.03,s);
     float fr=1.-max(0.,dot(n,vv)),rim=fr*fr*fr*fr*smoothstep(0.,.7,dot(n,directionalLights[1].direction));cl+=(al*.7+.08)*con*rim*.55;outgoingLight=cl;}
-   #include <opaque_fragment>`)};m.customProgramCacheKey=()=>'peint'+K.id;m.needsUpdate=true}}
+   #include <opaque_fragment>`)};m.customProgramCacheKey=()=>'peint'+K.id+o.name;m.needsUpdate=true}}
  /* la marionnette : une grille fine posée sur le dessin ; chaque point sait s'il suit la tête, la mâchoire ou le souffle */
  async function carte(n){const F=TRAITS[n],[w,h]=F.t,N=230,e=Math.hypot(F.d[0]-F.g[0],F.d[1]-F.g[1]),cx=(F.g[0]+F.d[0])/2,cy=(F.g[1]+F.d[1])/2,z=F.h/h,t=await new T.TextureLoader().loadAsync(`${base}images/saga3d/dessin/kitsune-${n}.webp`);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
   const G=new T.PlaneGeometry(1,1,N,N),p=G.attributes.position,A=new Float32Array(p.count*4),x0=F.l[0],x1=F.l[F.l.length-2],la=(x1-x0)/18,ou=X=>X<x0||X>x1?0:Math.max(0,cb(F.b,X)-cb(F.l,X)),mou=X=>{let q=0,m=0;for(let k=-4;k<=4;k++){const c=5-Math.abs(k);q+=c*ou(X+k*la);m+=c}return q/m};
@@ -69,7 +71,7 @@ export async function dessin(taille=1000,base='../'){
  const sq=new T.Scene();sq.add(q);const oc=new T.OrthographicCamera(-1,1,1,-1,0,1),cam=new T.PerspectiveCamera(24,1,.1,20),blanc=new T.Color('#ffffff');
  const D=[],K1={},att={};A.scene.traverse(o=>{if(o.isDirectionalLight)D.push(o)});
  const cle=n=>/^kitsune-/.test(n)?+n.slice(8):n;
- async function charger(n){const c=cle(n),m=typeof c==='number';if(K1[c])return K1[c];if(att[c])return att[c];return att[c]=(async()=>{const f=`${base}images/saga3d/${n}.glb`,K=m?await A.charger(c,f):await A.monstre(n,f);K.id=nid++;await anime(K,n);if(m){const g=K.pli.G.value,d=K.pli.D.value;K.oeil=[(g.x+d.x)/2-K.cx,(g.y+d.y)/2,Math.abs(d.x-g.x)];K.o0=K.pli.O;if(c===1)cale1(K,K.De);try{K.carte=await carte(c);K.oeil=K.carte.oeil}catch(e){console.warn('[Saga] illustration',c,e)}}delete att[c];return K1[c]=K})().catch(x=>{delete att[c];throw x})}
+ async function charger(n){const c=cle(n),m=typeof c==='number';if(K1[c])return K1[c];if(att[c])return att[c];return att[c]=(async()=>{const f=`${base}images/saga3d/${n}.glb`,K=m?await A.charger(c,f):await A.monstre(n,f);K.id=nid++;await anime(K,n);if(m){const g=K.pli.G.value,d=K.pli.D.value;K.oeil=[(g.x+d.x)/2-K.cx,(g.y+d.y)/2,Math.abs(d.x-g.x)];K.o0=K.pli.O;try{K.carte=await carte(c);K.oeil=K.carte.oeil}catch(e){console.warn('[Saga] illustration',c,e)}}delete att[c];return K1[c]=K})().catch(x=>{delete att[c];throw x})}
  /* o : cam{x,y,z,vx,vy,vz,fov,r}, lum{…}, ombA (teinte des ombres), expo */
  const cadre=c=>{cam.fov=c.fov;cam.position.set(c.x,c.y,c.z);cam.up.set(Math.sin(c.r),Math.cos(c.r),0);cam.lookAt(c.vx,c.vy,c.vz);cam.updateProjectionMatrix()},clin=t=>{const k=(t+1.3)%3.7;return k<.16?1-Math.abs(k-.08)/.08:0};
  function rendre(n,p,o={}){const f=cle(n);if(!K1[f])return null;const c=Object.assign({x:0,y:.6,z:4.4,vx:0,vy:.55,vz:0,fov:20,r:0},o.cam),l=Object.assign({x:1.6,y:1.6,z:1.2,i:3,cx:-1.8,cy:1.2,cz:-1.4,j:2.2,e:.10},o.lum),K=K1[f];

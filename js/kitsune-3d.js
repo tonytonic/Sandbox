@@ -31,10 +31,6 @@ function levres(G,F,o){const p=G.attributes.position,si=G.attributes.skinIndex,s
   /* la mâchoire remonte d'un bloc (mou : même hauteur pour les points voisins), l'intérieur se replie dessous */
   let d=mou(X)*(g?(Y<b?(Y-h)/g:1):doux(h,h+70,Y))*(1-(F.n?.42:.12)*doux(b,nx,Y))*(1-doux(F.m+25,F.m+130,Y));A[i]=d*e*Math.min(1,w*1.5)*zf*col}
  si.needsUpdate=sw.needsUpdate=true;G.setAttribute('aB',new T.BufferAttribute(A,1))}
-/* forme 1 : entre la joue et les livres, le modèle a un vide. Les feuilles du dessin continuent derrière la tête, dans l'ombre. */
- export function cale1(K,De){if(!De)return;const S=1536,px=x=>(x/S*2-1)*.5196,py=y=>.4996-(y/S*2-1)*.5196,x0=740,x1=1070,y0=445,y1=745,z=.05,g=new T.Mesh(new T.PlaneGeometry(px(x1)-px(x0),py(y0)-py(y1)),new T.ShaderMaterial({uniforms:{De},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`uniform sampler2D De;varying vec2 q;void main(){vec2 p=vec2(mix(${x0}.,${x1}.,q.x),mix(${y1}.,${y0}.,q.y));vec3 c=texture2D(De,vec2(mix(1000.,1222.,q.x)/${S}.,1.-p.y/${S}.)).rgb;gl_FragColor=vec4(c*mix(vec3(.34,.25,.26),vec3(.78,.74,.77),smoothstep(.35,1.,q.x)),1.);}`}));
-  g.frustumCulled=false;const B=K.b.dos;B.updateWorldMatrix(true,false);g.applyMatrix4(new T.Matrix4().makeTranslation((px(x0)+px(x1))/2,(py(y0)+py(y1))/2,z).premultiply(B.matrixWorld.clone().invert()));B.add(g)}
 export function atelier(r){
  const sc=new T.Scene(),pm=new T.PMREMGenerator(r);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
  const cle=new T.DirectionalLight(0xfff0d8,1.9);cle.position.set(.8,1.6,2);const contre=new T.DirectionalLight(0x9fb8ff,1.3);contre.position.set(-1.4,1.5,-1.6);sc.add(cle,contre);
@@ -55,7 +51,8 @@ export function atelier(r){
    vec4 cp=step(15.5,skinIndex)*(1.-step(18.5,skinIndex));float wc=dot(cp*(skinIndex-15.),skinWeight)*.34;
    float o1=sin(T*5.2-transformed.y*17.+transformed.x*9.),o2=sin(T*3.7+transformed.x*21.-transformed.y*7.);
    transformed.z+=wc*Vt*(o1*.017+o2*.012);transformed.x+=wc*Vt*o2*.007;`)}}});const x=g.scene.userData;g.scene.updateWorldMatrix(true,true);const o3=new T.Vector3().setFromMatrixPosition(b.tete.matrixWorld),oeil=a=>({value:new T.Vector4(o3.x-.15+a[0]*e3,o3.y+.25-a[1]*e3,a[2]*e3,a[3]*e3)});levres(mail.geometry,F,o3);pli.G=oeil(F.g);pli.D=oeil(F.d);pli.P={value:new T.Color().setRGB(F.c[0]/255,F.c[1]/255,F.c[2]/255,T.SRGBColorSpace)};pli.Z={value:o3.z};{const t=Math.atan2(F.d[1]-F.g[1],F.d[0]-F.g[0]);pli.A={value:new T.Vector2(Math.sin(t),Math.cos(t))};pli.R=t+(F.r||0)}   /* R : inclinaison de la tête dans le modèle, redressée à l'affichage */
-  pli.O=F.o||0;if(F.x){b.tete.position.x+=F.x;b.tete.position.y+=F.y;mail.material.side=T.DoubleSide}rac.add(g.scene);rac.visible=false;sc.add(rac);return cache[f]={rac,b,pli,p0:b.bassin.position.clone(),ad:x.ad||0,ailes:!!x.ailes,cx:b.bassin.position.x,cz:b.bassin.position.z}}
+  pli.O=F.o||0;if(F.x){b.tete.position.x+=F.x;b.tete.position.y+=F.y;mail.material.side=T.DoubleSide}if(+f===1){const m=await import('./kitsune-cou.js');m.sansCloisons(mail.geometry);b.tete.add(m.cou())}   /* 25/12/2026 : le bas de la tête, qui manquait au modèle */
+  rac.add(g.scene);rac.visible=false;sc.add(rac);return cache[f]={rac,b,pli,p0:b.bassin.position.clone(),ad:x.ad||0,ailes:!!x.ailes,cx:b.bassin.position.x,cz:b.bassin.position.z}}
  function liberer(garde){for(const f in cache)if(!garde.includes(isNaN(f)?f:+f)){const k=cache[f];k.rac.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map&&o.material.map.dispose();o.material.dispose()}});sc.remove(k.rac);delete cache[f]}}
  const S=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)},mel=(a,c,k)=>a+(c-a)*k;
  /* q : t, marche, ph, vent, tour, accroupi, att{k,cote}, salut, course, parle, dort (yeux fermés), bouche (0 fermée à 1 ouverte) */
