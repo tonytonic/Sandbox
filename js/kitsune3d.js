@@ -288,7 +288,7 @@ function animerDecor(D){
 }
 
 /* ════════════════════════════ KITSUNE QUI MARCHE DANS LE DÉCOR ════════════════════════════
-   Kitsune = l'image de son palier (foxplayer.PNG … foxplayer-10.PNG, comme le Fox 2D), posée dans le décor
+   Kitsune = l'image de son palier (foxplayer.webp … foxplayer-10.webp, comme le Fox 2D), posée dans le décor
    en relief. L'image est découpée en petits carrés et déformée pour l'animer :
    - tête qui tourne, hoche et regarde autour (pivot au cou, réglé pour chaque palier) ;
    - ailes de feu qui battent (paliers 5 et 10), épées/bâton/livre qui se balancent (autres paliers) ;
@@ -299,7 +299,7 @@ function animerDecor(D){
 function renardScene(img, centre, D){
   img.style.opacity = '0';
   new MutationObserver(() => { if (img.style.opacity !== '0') img.style.opacity = '0'; }).observe(img, { attributes: true, attributeFilter: ['style'] });
-  const urlPalier = p => new URL(p <= 1 ? 'foxplayer.PNG' : `foxplayer-${p}.PNG`, new URL('../images/', location.href)).href;
+  const urlPalier = p => new URL(p <= 1 ? 'foxplayer.webp' : `foxplayer-${p}.webp`, new URL('../images/', location.href)).href;
   /* galerie de test de la Sandbox (js/saga-demo.js) : montre une forme au choix, le temps de cet onglet, sans rien enregistrer */
   const essai = (() => { try { return Math.min(10, parseInt(sessionStorage.getItem('FOX_TEST_FORME') || '0', 10) || 0); } catch(e){ return 0; } })();
   const palierImg = () => { if (essai) return essai; const t = parseInt(img.getAttribute('data-tier') || '0', 10); if (t >= 1) return Math.min(10, t);
