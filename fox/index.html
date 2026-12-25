@@ -208,9 +208,9 @@ window._fox_pre = (function() {
 
   <!-- Renard central -->
   <div id="kitsune-center" onclick="openPopup('popup-fox')">
-    <img id="kitsune-svg" src="../images/foxplayer.PNG" loading="eager" style="filter:brightness(1.2) contrast(1.1);mix-blend-mode:screen;" alt="Kitsune">
+    <img id="kitsune-svg" src="../images/foxplayer.webp" loading="eager" style="filter:brightness(1.2) contrast(1.1);mix-blend-mode:screen;" alt="Kitsune">
     <script>/* bonne forme de Kitsune des l'ouverture : la derniere vue, sinon celle du niveau enregistre */
-    (function(){try{var p=parseInt(localStorage.getItem('FOX_3D_PALIER')||'0',10)||Math.ceil(Math.min((window._fox_pre&&window._fox_pre.lvl)||1,50)/5);if(p>1)document.getElementById('kitsune-svg').src='../images/foxplayer-'+Math.min(10,p)+'.PNG';window.addEventListener('DOMContentLoaded',function(){try{kitsunePopupImages();}catch(e){}});}catch(e){}})();</script>
+    (function(){try{var p=parseInt(localStorage.getItem('FOX_3D_PALIER')||'0',10)||Math.ceil(Math.min((window._fox_pre&&window._fox_pre.lvl)||1,50)/5);if(p>1)document.getElementById('kitsune-svg').src='../images/foxplayer-'+Math.min(10,p)+'.webp';window.addEventListener('DOMContentLoaded',function(){try{kitsunePopupImages();}catch(e){}});}catch(e){}})();</script>
     <div id="kitsune-tap-hint">Appuie sur moi !</div>
   </div>
 
@@ -8498,14 +8498,14 @@ function kitsunePopupImages() {
   im.onerror = () => { kitsunePopupImages.f = 0; };
   im.src = url;
 }
-// Images attendues : foxplayer.PNG (niv 1-5), foxplayer-2.PNG (6-10) ... foxplayer-10.PNG (46-50)
+// Images attendues : foxplayer.webp (niv 1-5), foxplayer-2.webp (6-10) ... foxplayer-10.webp (46-50)
 function updatePNJLevel(level) {
   const lvl  = Math.max(1, level || 1);           // Pas de cap — Légende progression infinie
   const tier = Math.min(10, Math.ceil(Math.min(lvl, 50) / 5)); // tier 1-10 basé sur min(lvl,50)
   // Pas de log — appelé toutes les 5s via refreshHUD
-  const img  = tier === 1 ? '../images/foxplayer.PNG' : '../images/foxplayer-' + tier + '.PNG';
+  const img  = tier === 1 ? '../images/foxplayer.webp' : '../images/foxplayer-' + tier + '.webp';
   const pnj  = document.getElementById('kitsune-svg');
-  const _fallbackImg = '../images/foxplayer.PNG';
+  const _fallbackImg = '../images/foxplayer.webp';
   // Précharger l'image une seule fois — puis appliquer aux deux éléments
   const _tryLoad = new Image();
   const _applyPNJ = (src) => {
