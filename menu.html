@@ -4746,7 +4746,7 @@ function hasConsent(){
     fetch('outils/'+id+'-ok.txt', {method:'GET', cache:'no-store'})
       .then(function(r){
         var ct = (r.headers.get('content-type')||'').toLowerCase();
-        if(r.ok && ct.indexOf('text/html')<0){
+        if((r.ok && ct.indexOf('text/html')<0) || r.status>=500){   // 503 = pas de réseau (réponse du service worker) : la page est déjà dans le téléphone
           window.location.href = 'outils/'+id+'.html';
         } else {
           alert("Cet outil arrive bientôt — pas encore disponible.");
