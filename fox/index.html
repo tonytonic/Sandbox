@@ -965,6 +965,7 @@ body {
 <script>window.SAGA_TEST=1;/* SANDBOX uniquement : la Saga est ouverte avant le 1er janvier 2027 */</script>
 <script src="../js/saga-donnees.js"></script>
 <script src="../js/saga-fox.js"></script>
+<script src="../js/saga-evolution.js"></script>
 <script src="js/scenarios-fox-data.js"></script>
 <script src="js/legal-engine.js"></script><!-- 22/12/2026 : moteur de l'onglet Analyse (limites de la convention, 12 dernières semaines, contingent officiel) -->
 <script src="js/data-bridge.js"></script>
@@ -8582,6 +8583,8 @@ function showLevelUpAnim(level) {
 }
 
 function showBadgeUnlockAnim(badge) {
+  /* 25/12/2026 : la cinématique d'évolution d'abord, les trophées ensuite */
+  if (window.kitsuneCinema) { showBadgeUnlockAnim.att = (showBadgeUnlockAnim.att || 0) + 1; const n = showBadgeUnlockAnim.att; const essai = () => window.kitsuneCinema ? setTimeout(essai, 800) : setTimeout(() => showBadgeUnlockAnim(badge), 1200 + (n - 1) * 3000); setTimeout(essai, 800); return; }
   console.log('🏅🏅🏅 BADGE UNLOCK ANIMATION START:', badge.name);
   
   const rC = {common:'#b0b0b0', rare:'#5094ff', epic:'#a050ff', legendary:'#FFD700'};

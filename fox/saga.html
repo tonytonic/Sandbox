@@ -299,9 +299,10 @@ function scenario(e,sansHeures){
  /* l'épisode choisi pour cette semaine (js/saga-episodes.js), au niveau de Kitsune */
  S.ep=MG.monte(sansHeures?{...SagaEp.de(e.ep),s:SagaEp.de(e.ep).s.filter(p=>p.p!=='compte')}:SagaEp.de(e.ep),e,e.niveauTest||e.formeAvant);S.T=[0];S.nar=[];S.pop=[];S.offs=J.map((j,i)=>i).filter(i=>i>der||J[i].h===0);S.feu=false;t=S.ep.duree;S.R=t-2;
  S.R2=t;
- /* XP et niveau */
- if(e.xp>0){S.XP=t;S.stn=V.niveau;P(`+${e.xp.toLocaleString('fr-FR')} XP`,t+.1,t+2.1,{y:.285,sz:110,col:'#d9c2ff'});S.NIV=e.nivApres.n>e.nivAvant.n?t+1.35:0;if(S.NIV&&!e.evolution)P(`NIVEAU ${e.nivApres.n} !`,t+1.45,t+2.9,{y:.36,sz:96,col:'#ffd76a'});t+=S.NIV&&!e.evolution?3:2.3}
- if(e.evolution){S.E0=t+.2;S.EVO=S.E0+5;t=S.EVO+4.3}
+ /* XP et niveau. Évolution : la cinématique de la forme (js/saga-manga.js), sauf si Fox l'a déjà jouée en cours de semaine */
+ S.cinq=!!e.evolution&&(!!e.extrait||(Saga.etat().evoVues||{})[e.forme]!=='fox');
+ if(e.xp>0){S.XP=t;S.stn=V.niveau;P(`+${e.xp.toLocaleString('fr-FR')} XP`,t+.1,t+2.1,{y:.285,sz:110,col:'#d9c2ff'});S.NIV=e.nivApres.n>e.nivAvant.n?t+1.35:0;if(S.NIV&&!S.cinq)P(`NIVEAU ${e.nivApres.n} !`,t+1.45,t+2.9,{y:.36,sz:96,col:'#ffd76a'});t+=S.NIV&&!S.cinq?3:2.3}
+ if(S.cinq){S.V0=t;S.ev=MG.evolution(e.forme,e.formeAvant);t+=S.ev.duree}
  if(combat&&e.victoire){S.FIN=t+1.35;t=S.FIN+2.6}
  /* cartes gagnées : une par nouveau badge de Fox */
  S.cartes=(e.cartes||[]).filter(Cartes.de);if(S.cartes.length){S.CA=t;S.DC=S.cartes.length>1?4.1:4.6;t+=S.cartes.length*S.DC}
@@ -345,6 +346,7 @@ function passage(t){S.T.slice(1).concat(S.R2).forEach((b,i)=>{const d=Math.abs(t
  else for(let j=0;j<8;j++){const z=cl(k*1.6-j*.08);X.fillRect(j%2?W*(1-z):0,j*H/8,W*z,H/8+1)}})}
 function render(t){peindre(t);X.setTransform(o.width/W,0,0,o.height/H,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';MG.signature(X,H)}
 function peindre(t){
+ if(S.V0!==undefined&&t>=S.V0&&t<S.V0+S.ev.duree){X.setTransform(o.width/W,0,0,o.height/H,0,0);return MG.dessine(X,t-S.V0,H,S.ev)}
  if(t<S.R2||S.TOTAL===S.ep.duree)return renderEpisode(Math.min(t,S.ep.duree-.001));
  const e=S.e,C=S.C,T=t;let cam=keys(t,S.cam).slice();const [ku,kv,ks]=keys(t,S.path);
  const fk=S.combat?S.FIN||S.FUITE+1:0;
@@ -388,7 +390,7 @@ function peindre(t){
  const rk=S.nj>=5?S.day(2)-.15:S.day(1),rt=pr(t,rk,rk+Math.min(3.2,S.day(S.nj)-rk-.1)),rm=rencontreMouv(S.V.rencontre,rt,kh);jy+=rm.jy;rot+=rm.rot;vis2=rm.vis;
  const soir=S.feu?io(pr(t,S.R-.2,S.R+.8))*(1-cine):0;if(soir>0&&t<S.PAN){const o=reposMouv(S.V.repos,t,soir*(1-pr(t,S.PAN-.5,S.PAN)));jy+=o.jy*kh/600;rot+=o.rot}
  if(S.NIV&&!S.EVO){const k=pr(t,S.NIV,S.NIV+.7);jy-=Math.sin(Math.PI*k)*kh*.22}
- const EV=S.EVO||1e9,HE=Math.min(W*.80,H*.42),evo=pr(t,EV-3,EV-1.4)*(1-pr(t,EV+.05,EV+.6)),form=t>=EV?e.forme:e.evolution?(t>EV-1.7&&Math.sin(Math.pow(pr(t,EV-1.7,EV),2)*44)>.2?e.forme:e.formeAvant):e.forme,mE=S.EVO?ei(pr(t,S.E0+1.6,EV)):0;
+ const EV=S.EVO||1e9,HE=Math.min(W*.80,H*.42),evo=pr(t,EV-3,EV-1.4)*(1-pr(t,EV+.05,EV+.6)),form=t>=(S.V0!==undefined?S.V0:S.NIV||0)?e.forme:!S.EVO?e.formeAvant:e.evolution?(t>EV-1.7&&Math.sin(Math.pow(pr(t,EV-1.7,EV),2)*44)>.2?e.forme:e.formeAvant):e.forme,mE=S.EVO?ei(pr(t,S.E0+1.6,EV)):0;
  if(cine>0){const py=H*.70,mont=io(pr(t,S.E0+.8,EV-.3))*(1-io(pr(t,EV+.45,EV+1)))*HE*.16;kx=L(kx,W/2,cine);ky=L(ky,py,cine);kh=L(kh,HE,cine);jy=L(jy,-mont+Math.sin(t*2)*8,cine);rot*=1-cine;if(t<EV){kx+=Math.sin(t*63)*mE*9;sqx=1-.05*mE;sqy=1+.05*mE}}
 
  {const w=pr(Math.abs(rot),.25,.9);if(w>0){kx-=Math.sin(rot)*kh*.5*w;jy-=(1-Math.cos(rot))*kh*.5*w}}
@@ -519,7 +521,7 @@ function orchestre(c,sortie,t0,de){
  const osc=(t,f,d,g,type='sine',f2,att=.008)=>{t+=t0;if(t<t0+de)return;const s=c.createOscillator(),a=c.createGain();s.type=type;s.frequency.setValueAtTime(f,t);if(f2)s.frequency.exponentialRampToValueAtTime(f2,t+d);env(a,t,[[att,g],[d*.35,g*.35],[d,0]]);s.connect(a).connect(sortie);s.start(t);s.stop(t+d+.02);out.push(s)};
  const souffle=(t,d,g,f1,f2,att=.01,Q=.8)=>{t+=t0;if(t<t0+de)return;const s=c.createBufferSource(),b=c.createBiquadFilter(),a=c.createGain();s.buffer=nz;s.loop=true;b.type='bandpass';b.Q.value=Q;b.frequency.setValueAtTime(f1,t);b.frequency.exponentialRampToValueAtTime(f2,t+d);env(a,t,[[att,g],[d,0]]);s.connect(b).connect(a).connect(sortie);s.start(t,rnd(t)*1.5);s.stop(t+d+.02);out.push(s)};
  const piece=(t,k=1,g=.09)=>{osc(t,1976*k,.07,g);osc(t+.06,2637*k,.32,g)},pas=t=>{souffle(t,.12,.32,1500,500);osc(t,90,.09,.16,'sine',50)},coup=(t,g=1)=>{osc(t,150,.5,.75*g,'sine',38);souffle(t,.3,.7*g,900,180)},lame=t=>{osc(t,2310,.6,.09);osc(t,3470,.5,.07);souffle(t-.2,.32,.4,500,3600,.16)},grogne=(t,d=1)=>{osc(t,62,d,.22,'sawtooth',44,d*.35);osc(t,93,d,.10,'square',60,d*.35);souffle(t,d,.3,260,120,d*.4)},note=(t,m,d=1.5,g=.09)=>{osc(t,n(m),d,g,'triangle');osc(t,n(m)*2,d*.6,g*.3)},nappe=(t,ms,d,g=.05)=>ms.forEach(m=>{osc(t,n(m),d,g,'triangle',0,1.1);osc(t,n(m)*1.004,d,g*.6,'sine',0,1.3)});
- const e=S.e;MG.son(c,sortie,t0,de,S.ep).forEach(x=>out.push(x));if(S.TOTAL===S.ep.duree)return out;
+ const e=S.e;MG.son(c,sortie,t0,de,S.ep).forEach(x=>out.push(x));if(S.ev)MG.son(c,sortie,t0+S.V0,de-S.V0,S.ev).forEach(x=>out.push(x));if(S.TOTAL===S.ep.duree)return out;
  if(S.combat){nappe(S.OI,[38,44,50],S.R-S.OI+1,.075);grogne(S.OI+.1,1.8);coup(S.OI,.5);S.M.forEach(x=>{grogne(x-.5,.7);souffle(x-.25,.32,.5,400,2200,.18);coup(x)});S.K.forEach((x,i)=>{const s=S.sty[i];if(s===2){osc(x-.6,300,.55,.12,'sine',1200,.4);souffle(x,.5,.7,1400,200)}else if(s===5){osc(x-.8,1200,.75,.09,'sine',180,.1);coup(x,1.2)}else if(s===6){for(let j=0;j<4;j++)souffle(x-.12+j*.1,.3,.8,3200,300,.004,.4)}else if(s===7||s===8){for(let j=0;j<6;j++)lame(x-.3+j*.08)}else lame(x);coup(x,.7)})}
  if(S.XP){for(let i=0;i<9;i++)osc(S.XP+.4+i*.15,520+i*75,.14,.06,'triangle');if(S.NIV)[74,78,81,86].forEach((m,i)=>note(S.NIV+i*.07,m,1.2,.10))}
  if(S.CA)S.cartes.forEach((c,i)=>{const t=S.CA+i*S.DC,n=Cartes.RAR[Cartes.de(c).rarity].e;souffle(t,.5,.4,2600,400,.1);osc(t+.55,240,.9,.05,'triangle',880,.6);souffle(t+1.35,.4,.45,500,4200,.18);coup(t+1.62,.25+.15*n);[74,78,81,86,90,93].slice(0,2+n).forEach((m,j)=>note(t+1.65+j*.09,m,1.5,.10));if(n>2)nappe(t+1.65,[62,66,69],2,.05)});
@@ -544,7 +546,7 @@ function boucle(ms){if(!jeu)return;raf=requestAnimationFrame(boucle);if(pause)re
 async function lancer(x){if(x)ep=x;Cartes.fermer();ecran(null);if(!ep.exemple||ep.cartes)try{ep.cartes=Cartes.pour(ep,ep===EPS[EPS.length-1])}catch(e){ep.cartes=[]}$('bPause').style.display=$('bPasser').style.display='';$('bPause').textContent='❚❚';
  try{if(sonOn()){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}}catch(e){}
  try{await charger(ep)}catch(e){return secours(e)}
- const s=Saga.etat();if(!ep.exemple&&!ep.extrait&&(!s.vu||s.vu<ep.cle))Saga.maj({vu:ep.cle});if(!ep.exemple&&!ep.extrait&&!ep.niveauTest&&ep.cle&&EPS.includes(ep)&&!(s.epVus||{})[ep.cle])Saga.maj({epVus:{...(s.epVus||{}),[ep.cle]:ep.ep}});
+ const s=Saga.etat();if(!ep.exemple&&!ep.extrait&&(!s.vu||s.vu<ep.cle))Saga.maj({vu:ep.cle});if(S.cinq&&!ep.exemple&&!ep.extrait&&!(s.evoVues||{})[ep.forme])Saga.maj({evoVues:{...(s.evoVues||{}),[ep.forme]:ep.cle}});if(!ep.exemple&&!ep.extrait&&!ep.niveauTest&&ep.cle&&EPS.includes(ep)&&!(s.epVus||{})[ep.cle])Saga.maj({epVus:{...(s.epVus||{}),[ep.cle]:ep.ep}});
  taille();jeu=true;pause=false;lent=0;couperSon();cancelAnimationFrame(raf);const de=ep.extrait?ep.extrait(S):[0,S.TOTAL];S.TOTAL=de[1];raf=requestAnimationFrame(ms=>{t0=ms-de[0]*1000;prec=ms;jouerSon(de[0]);raf=requestAnimationFrame(boucle)})}
 /* ── Kitsune en 3D : formes disponibles, réglage, et retour au dessin si besoin ── */
 const EN3D=[1,2,3,4,5,6,7,8,9,10],HAUT3={4:.89,5:.91};let K3=null,k3ko=false,t3=0;const tamp=document.createElement('canvas'),TX=tamp.getContext('2d');
@@ -555,7 +557,7 @@ let MG=null;
 async function moteur(){if(MG)return MG;const m=await import('../js/saga-manga.js');const x=await m.manga('../',FILM?1200:(navigator.deviceMemory||8)<4?800:1000);x.E.toile.addEventListener('webglcontextlost',ev=>{ev.preventDefault();console.warn('[Saga] 3D interrompue par le téléphone');if(jeu&&MG===x){MG=null;K3=null;arreter();$('fin').classList.add('on')}else MG=K3=null});K3=x.E.scene;t3=x.E.taille;return MG=x}
 async function charger(e,sansHeures){if(!gl)throw Error('WebGL2 absent');if(!PB)monter();await moteur();S=scenario(e,sansHeures);MG.fluide(qual);
  if(S.cartes.length)IMC=await Cartes.preparer(S.cartes);const f=[IM+e.decor+'.jpg',IM+e.decor+'-depth.png',kit(e.forme)];if(e.evolution)f.push(kit(e.formeAvant));
- await Promise.all(f.map(n=>load(n)).concat(load(BR,1),MG.charger(S.ep,[...new Set([e.forme,e.formeAvant])])));if(document.fonts)await Promise.race([document.fonts.load('60px Lilita','É'),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})}
+ await Promise.all(f.map(n=>load(n)).concat(load(BR,1),MG.charger(S.ep,[...new Set([e.forme,e.formeAvant])],S.ev)));if(document.fonts)await Promise.race([document.fonts.load('60px Lilita','É'),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})}
 function fini(){jeu=false;if(ep.extrait)couperSon();cancelAnimationFrame(raf);$('bPause').style.display=$('bPasser').style.display='none';$('fin').classList.add('on');$('lecture').textContent=dire()}
 function dire(){return `${ep.titre}. `+S.lignes.map(l=>l[0]+' : '+l[1]).join('. ')+'. '+S.conseil+'.'}
 function secours(e){jeu=false;console.warn('[Saga]',e);S=S||{lignes:[['Semaine',hh(ep.total)],['Heures sup',ep.hs?hh(ep.hs):'aucune']]};$('aSous').innerHTML='';const p=document.createElement('span');p.textContent='L’animation ne peut pas s’afficher sur cet appareil. Voici ta semaine : '+S.lignes.map(l=>l[0].toLowerCase()+' '+l[1]).join(', ')+'.';$('aSous').appendChild(p);$('bJouer').style.display='none';$('accueil').classList.add('on')}
@@ -586,7 +588,7 @@ function liste(){const c=$('corps'),s=Saga.etat(),d=EPS[EPS.length-1];mettrePaus
  if(!EPS.length||EPS[0].exemple)c.append(el('p','note','Tes épisodes apparaîtront ici dès que tu auras noté des heures dans le compteur annuel ou les heures mensualisées et que la semaine sera terminée.'));
  const op=el('button','opt');op.setAttribute('role','switch');const z=()=>op.setAttribute('aria-checked',Saga.etat().actif===true?'true':'false');z();const sp=el('span','','M’annoncer les nouveaux épisodes');sp.append(el('small','','Une petite fenêtre dans le menu, une fois par semaine au plus'));op.append(sp,el('i','sw'));op.onclick=()=>{Saga.maj({actif:Saga.etat().actif!==true});z()};c.append(op);
  c.append(el('p','note','Le jeu lit tes heures sans jamais les modifier. L’XP vient de tes heures sup, comme dans Fox ; l’énergie, elle, ne remonte qu’avec le repos. Les journées sont estimées : ta base répartie sur 5 jours, plus ce que tu as noté.'));ecran('liste')}
-function revoirForme(f,suite){const e=JSON.parse(JSON.stringify(Saga.exemple()));Object.assign(e,{type:'calme',hs:0,limites:[],tranches:[],evolution:true,forme:f,formeAvant:f-1,xp:100,nivApres:{n:f*5-4,dans:0,besoin:1000},titre:NOMS[f],exemple:true,extrait:S=>[S.E0-.2,S.EVO+3.2]});e.v.ciel='clair';e.v.fete=null;const av=ep;arreter();return lancer(e).then(()=>{if(!suite)ep.retour=av})}
+function revoirForme(f,suite){const e=JSON.parse(JSON.stringify(Saga.exemple()));Object.assign(e,{type:'calme',hs:0,limites:[],tranches:[],evolution:true,forme:f,formeAvant:f-1,xp:100,nivApres:{n:f*5-4,dans:0,besoin:1000},titre:NOMS[f],exemple:true,extrait:S=>[S.V0,S.V0+S.ev.duree]});e.v.ciel='clair';e.v.fete=null;const av=ep;arreter();return lancer(e).then(()=>{if(!suite)ep.retour=av})}
 function son(v){$('bSon').textContent=v?'🔊':'🔇';$('bSon').setAttribute('aria-label',v?'Couper le son':'Mettre le son')}
 $('bSon').onclick=()=>{const v=!sonOn();Saga.maj({son:v});son(v);if(jeu){if(v)jouerSon(tn);else couperSon()}};
 $('bJouer').onclick=()=>lancer();$('bCartes').onclick=()=>Cartes.album();$('bVideo').onclick=()=>choixVideo();$('bRevoir').onclick=()=>lancer();$('bAutres').onclick=$('bListe').onclick=liste;
