@@ -1,4 +1,4 @@
-/* SimulHeures — Kitsune et son décor en 3D (Sandbox, 14/12/2026)
+/* SimulHeures — Kitsune et son décor en 3D (14/12/2026)
    On passe le Fox 2D en 3D façon dessin animé, sans rien changer à ce que fait Fox :
    - #bg-decor (image de saison) garde son dessin mais prend du relief (carte de profondeur + parallaxe) ;
    - #kitsune-svg (image du renard) est remplacé par Kitsune en 3D, au même endroit :
@@ -199,7 +199,7 @@ function decor3D(){
 
   let t0 = performance.now(), acc = 0, prec = t0;
   function boucle(now){
-    requestAnimationFrame(boucle);
+    requestAnimationFrame(boucle); if (window.kitsuneCinema) return;   // la cinématique d'évolution passe devant : la scène attend
     acc += (now - prec) / 1000; prec = now;
     if (acc < 1 / 30) return; const d = Math.min(acc, .1); acc = 0;
     if (document.hidden || !pret) return;
@@ -538,13 +538,20 @@ function renardScene(img, centre, D){
     else if (t > 9.5) { U.uBlanc.value = 0; voile.style.opacity = '0'; evoTxt.style.display = 'none'; evo = null; humeur.saut = 1; attente = 2; M3.salut = 2; BULLE.cache(false); if (M3.a) M3.a.liberer([palier]); for (const k in M3.etat) if (+k !== palier && M3.etat[k] === 2) delete M3.etat[k]; }
   }
   window.kitsune3dEvoluer = (de, a) => { if (!evo) evoluer(de || Math.max(1, palier - 1), a || palier); };
+  /* 25/12/2026 : à l'ouverture de Fox, la cinématique propre à la nouvelle forme (js/saga-evolution.js) ; sinon l'animation d'ici */
+  let cinema = false;
+  function lancerEvo(de, a, essaiCine){
+    const c = window.kitsuneCinematique; if (!c) return evoluer(de, a);
+    cinema = true; BULLE.cache(true);
+    c(de, a, essaiCine).then(ok => { cinema = false; if (!ok) return evoluer(de, a); poser(a); BULLE.cache(false); humeur.saut = 1; attente = 2; M3.salut = 2; }, () => { cinema = false; evoluer(de, a); });
+  }
   function verifierPalier(){
-    if (essai) { if (!verifierPalier.fait) { verifierPalier.fait = 1; if (essai > 1) { palier = essai; poser(essai - 1); setTimeout(() => evoluer(essai - 1, essai), 5000); } } return; }
-    if (evo || !img.hasAttribute('data-tier')) return;
+    if (essai) { if (!verifierPalier.fait) { verifierPalier.fait = 1; if (essai > 1) { palier = essai; poser(essai - 1); setTimeout(() => lancerEvo(essai - 1, essai, true), 2500); } } return; }
+    if (evo || cinema || !img.hasAttribute('data-tier')) return;
     const p = palierImg(), vu = parseInt(LS.get('FOX_3D_PALIER') || '0', 10) || 0;
     /* au chargement, Fox annonce parfois « niveau 1 » un court instant : une forme plus basse n'est crue que si elle dure */
     if (vu && p < vu && !essai) { if (verifierPalier.bas !== p) { verifierPalier.bas = p; clearTimeout(verifierPalier.att); verifierPalier.att = setTimeout(() => { verifierPalier.sur = p; verifierPalier(); }, 6000); return; } if (verifierPalier.sur !== p) return; } else { clearTimeout(verifierPalier.att); verifierPalier.bas = verifierPalier.sur = 0; }
-    if (vu && p > vu) { const de = vu; palier = p; LS.set('FOX_3D_PALIER', String(p)); poser(de); setTimeout(() => evoluer(de, p), 900); return; }
+    if (vu && p > vu) { const de = vu; palier = p; LS.set('FOX_3D_PALIER', String(p)); poser(de); cinema = true; setTimeout(() => lancerEvo(de, p), 900); return; }
     if (p !== palier) { palier = p; poser(p); }
     if (p !== vu) LS.set('FOX_3D_PALIER', String(p));
   }
