@@ -98,6 +98,7 @@ button:focus-visible{outline:3px solid #ffd76a;outline-offset:2px}
 <script src="../js/annee-active.js"></script>
 <script src="../js/hs-officiel.js"></script>
 <script src="../js/saga-donnees.js"></script>
+<script src="../js/saga-hors-ligne.js"></script>
 <script src="js/badges.js"></script>
 <script src="../js/saga-cartes.js"></script>
 <script src="../js/saga-scenes.js"></script>
@@ -546,7 +547,7 @@ function boucle(ms){if(!jeu)return;raf=requestAnimationFrame(boucle);if(pause)re
  if(t>=S.TOTAL){tn=S.TOTAL;render(S.TOTAL);fini();return}render(t)}
 async function lancer(x){if(x)ep=x;Cartes.fermer();ecran(null);if(!ep.exemple||ep.cartes)try{ep.cartes=Cartes.pour(ep,ep===EPS[EPS.length-1])}catch(e){ep.cartes=[]}$('bPause').style.display=$('bPasser').style.display='';$('bPause').textContent='❚❚';
  try{if(sonOn()){AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}}catch(e){}
- try{await charger(ep)}catch(e){return secours(e)}
+ try{try{await charger(ep)}catch(e){if(navigator.onLine===false||!sansFichier(e))throw e;await new Promise(r=>setTimeout(r,1500));await charger(ep)}}catch(e){return secours(e)}
  const s=Saga.etat();if(!ep.exemple&&!ep.extrait&&(!s.vu||s.vu<ep.cle))Saga.maj({vu:ep.cle});if(S.cinq&&!ep.exemple&&!ep.extrait&&!(s.evoVues||{})[ep.forme])Saga.maj({evoVues:{...(s.evoVues||{}),[ep.forme]:ep.cle}});if(!ep.exemple&&!ep.extrait&&!ep.niveauTest&&ep.cle&&EPS.includes(ep)&&!(s.epVus||{})[ep.cle])Saga.maj({epVus:{...(s.epVus||{}),[ep.cle]:ep.ep}});
  taille();jeu=true;pause=false;lent=0;couperSon();cancelAnimationFrame(raf);const de=ep.extrait?ep.extrait(S):[0,S.TOTAL];S.TOTAL=de[1];raf=requestAnimationFrame(ms=>{t0=ms-de[0]*1000;prec=ms;jouerSon(de[0]);raf=requestAnimationFrame(boucle)})}
 /* ── Kitsune en 3D : formes disponibles, réglage, et retour au dessin si besoin ── */
@@ -561,7 +562,14 @@ async function charger(e,sansHeures){if(!gl)throw Error('WebGL2 absent');if(!PB)
  await Promise.all(f.map(n=>load(n)).concat(load(BR,1),MG.charger(S.ep,[...new Set([e.forme,e.formeAvant])],S.ev)));if(document.fonts)await Promise.race([document.fonts.load('60px Lilita','É'),new Promise(r=>setTimeout(r,1500))]).catch(()=>{})}
 function fini(){jeu=false;if(ep.extrait)couperSon();cancelAnimationFrame(raf);$('bPause').style.display=$('bPasser').style.display='none';$('fin').classList.add('on');$('lecture').textContent=dire()}
 function dire(){return `${ep.titre}. `+S.lignes.map(l=>l[0]+' : '+l[1]).join('. ')+'. '+S.conseil+'.'}
-function secours(e){jeu=false;console.warn('[Saga]',e);S=S||{lignes:[['Semaine',hh(ep.total)],['Heures sup',ep.hs?hh(ep.hs):'aucune']]};$('aSous').innerHTML='';const p=document.createElement('span');p.textContent='L’animation ne peut pas s’afficher sur cet appareil. Voici ta semaine : '+S.lignes.map(l=>l[0].toLowerCase()+' '+l[1]).join(', ')+'.';$('aSous').appendChild(p);$('bJouer').style.display='none';$('accueil').classList.add('on')}
+function secours(e){jeu=false;console.warn('[Saga]',e);const res=navigator.onLine===false||sansFichier(e),p=document.createElement('span');$('aSous').innerHTML='';
+ if(res)p.textContent=navigator.onLine===false?'Tu es hors ligne, et cet épisode n’est pas encore sur ton téléphone. Il s’y enregistre dès que tu ouvres la Saga avec du réseau.':'Le réseau a coupé pendant le chargement. Touche « Regarder l’épisode » pour réessayer.';
+ else{const l=S&&S.lignes&&S.lignes.length?S.lignes:[['Semaine',hh(ep.total)],['Heures sup',ep.hs?hh(ep.hs):'aucune']];p.textContent='L’animation ne peut pas s’afficher sur cet appareil. Voici ta semaine : '+l.map(x=>x[0].toLowerCase()+' '+x[1]).join(', ')+'.'}
+ $('aSous').appendChild(p);$('bPause').style.display=$('bPasser').style.display='none';$('bJouer').style.display=res?'':'none';$('accueil').classList.add('on')}
+/* un fichier qui n'arrive pas (réseau) ou l'appareil qui ne sait pas faire (3D) ? */
+const sansFichier=e=>/decode|fetch|load|network|import|module|50\d|40\d/i.test(String(e&&(e.name+' '+e.message))||'')||(e&&e.type==='error');
+/* l'épisode de la semaine se garde tout seul, dès l'ouverture de la page avec du réseau */
+async function garder(e){try{if(!window.SagaHL||navigator.onLine===false||e.exemple||(navigator.connection&&navigator.connection.saveData))return;await new Promise(r=>setTimeout(r,1200));if(jeu)return;await moteur();let ca=[];try{const st=Saga.etat();ca=((st.cartesEp||{})[e.cle]||[]).concat(Cartes.gagnees().filter(x=>!(st.cartes||[]).includes(x)))}catch(x){}/* sans marquer les cartes comme vues */const l=SagaHL.episode(scenario({...e,cartes:ca}),e);await SagaHL.telecharger(l)}catch(x){console.warn('[Saga] garde',x)}}
 function mettrePause(v){if(!jeu||pause===v)return;pause=v;$('bPause').textContent=v?'▶':'❚❚';$('bPause').setAttribute('aria-label',v?'Reprendre':'Pause');if(v){try{AC&&AC.suspend()}catch(e){}}else{const m=performance.now();t0=m-tn*1000;prec=m;try{AC&&AC.resume()}catch(e){}}}
 /* ── télécharger l'épisode : le téléphone refait le film image par image et l'enregistre en .mp4, rien n'est envoyé ── */
 function choixVideo(){const v=$('video');v.textContent='';v.classList.add('on');const el=(t,k,x)=>{const n=document.createElement(t);if(k)n.className=k;if(x!==undefined)n.textContent=x;v.append(n);return n},sort=()=>v.classList.remove('on');
@@ -587,7 +595,7 @@ function liste(){const c=$('corps'),s=Saga.etat(),d=EPS[EPS.length-1];mettrePaus
  {const b=el('button','petit','🃏 Mes cartes · '+Cartes.gagnees().length+' sur '+Cartes.tout().length);b.style.cssText='width:100%;margin:4px 0 6px';b.onclick=()=>Cartes.album();c.append(b)}
  let sa=0;for(const e of EPS.slice().reverse().slice(0,120)){if(e.saison!==sa){sa=e.saison;c.append(el('div','sais','Saison '+sa))}const b=el('button','ep'),ic=el('span','ic',ICOE(e));ic.style.backgroundImage=`linear-gradient(rgba(10,5,25,.35),rgba(10,5,25,.35)),url(${IM+e.decor}.jpg)`;const t=el('span','t');t.append(el('b','',e.titre),el('small','',(e.chapitre?SagaEp.de(e.ep).sous+' · ':'')+Saga.periode(e)+' · '+Saga.resume(e)+(e.evolution?' · évolution !':'')));b.append(ic,t);if(!e.exemple&&e===d&&(!s.vu||s.vu<e.cle))b.append(el('span','neuf','Nouveau'));b.onclick=()=>{arreter();lancer(e)};c.append(b)}
  if(!EPS.length||EPS[0].exemple)c.append(el('p','note','Tes épisodes apparaîtront ici dès que tu auras noté des heures dans le compteur annuel ou les heures mensualisées et que la semaine sera terminée.'));
- const op=el('button','opt');op.setAttribute('role','switch');const z=()=>op.setAttribute('aria-checked',Saga.etat().actif===true?'true':'false');z();const sp=el('span','','M’annoncer les nouveaux épisodes');sp.append(el('small','','Une petite fenêtre dans le menu, une fois par semaine au plus'));op.append(sp,el('i','sw'));op.onclick=()=>{Saga.maj({actif:Saga.etat().actif!==true});z()};c.append(op);
+ const op=el('button','opt');op.setAttribute('role','switch');const z=()=>op.setAttribute('aria-checked',Saga.etat().actif===true?'true':'false');z();const sp=el('span','','M’annoncer les nouveaux épisodes');sp.append(el('small','','Une petite fenêtre dans le menu, une fois par semaine au plus'));op.append(sp,el('i','sw'));op.onclick=()=>{Saga.maj({actif:Saga.etat().actif!==true});z()};c.append(op);if(window.SagaHL)c.append(SagaHL.reglage());
  c.append(el('p','note','Le jeu lit tes heures sans jamais les modifier. L’XP vient de tes heures sup, comme dans Fox ; l’énergie, elle, ne remonte qu’avec le repos. Les journées sont estimées : ta base répartie sur 5 jours, plus ce que tu as noté.'));ecran('liste')}
 function revoirForme(f,suite){const e=JSON.parse(JSON.stringify(Saga.exemple()));Object.assign(e,{type:'calme',hs:0,limites:[],tranches:[],evolution:true,forme:f,formeAvant:f-1,xp:100,nivApres:{n:f*5-4,dans:0,besoin:1000},titre:NOMS[f],exemple:true,extrait:S=>[S.V0,S.V0+S.ev.duree]});e.v.ciel='clair';e.v.fete=null;const av=ep;arreter();return lancer(e).then(()=>{if(!suite)ep.retour=av})}
 function son(v){$('bSon').textContent=v?'🔊':'🔇';$('bSon').setAttribute('aria-label',v?'Couper le son':'Mettre le son')}
@@ -600,7 +608,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)mettrePause
 addEventListener('resize',()=>{if(!S)return;taille();if(!jeu||pause)render(Math.min(tn,S.TOTAL))});
 gc.addEventListener('webglcontextlost',ev=>{ev.preventDefault();location.reload()});
 son(sonOn());
-if(!FILM){EPS=Saga.construire();if(!EPS.length){const e=Saga.exemple();e.exemple=true;EPS=[e]}const v=QS.get('ep');accueil(EPS.find(e=>e.cle===v)||EPS[EPS.length-1])}
+if(!FILM){EPS=Saga.construire();if(!EPS.length){const e=Saga.exemple();e.exemple=true;EPS=[e]}const v=QS.get('ep');accueil(EPS.find(e=>e.cle===v)||EPS[EPS.length-1]);garder(EPS[EPS.length-1])}
 else window.film={async prep(e){ep=e;await charger(e);taille();render(0);return S.TOTAL},shot(t){render(t);return o.toDataURL('image/jpeg',.92)},scn:()=>S,async wav(){const c=new OfflineAudioContext(2,Math.ceil(44100*S.TOTAL),44100),k=c.createDynamicsCompressor(),g=c.createGain();g.gain.value=.8;g.connect(k).connect(c.destination);orchestre(c,g,0,0);const b=await c.startRendering(),L0=b.getChannelData(0),i=new Int16Array(L0.length);for(let j=0;j<i.length;j++)i[j]=cl(L0[j],-1,1)*32767;let s='';const u=new Uint8Array(i.buffer);for(let j=0;j<u.length;j+=32768)s+=String.fromCharCode.apply(null,u.subarray(j,j+32768));return btoa(s)}};
 </script>
 <!-- SANDBOX : galerie de test, à ne pas mettre en prod -->
