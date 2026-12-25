@@ -1,6 +1,6 @@
 /* SimulHeures — La Saga de Kitsune : les modèles 3D rendus comme les illustrations (24/12/2026)
    Les couleurs peintes du modèle sont gardées telles quelles, avec une lumière douce. */
-import * as T from './vendor/three.module.min.js';import{atelier}from'./kitsune-3d.js';
+import * as T from './vendor/three.module.min.js';import{atelier,cale1}from'./kitsune-3d.js';
 const MENT=.20;   /* bouche presque fermée : en dessous, le menton du modèle 1 se tord */
 /* Kitsune de face : l'illustration elle-même (images/saga3d/dessin), animée comme une marionnette. En px du dessin :
    t taille, h hauteur dans la scène, g et d les yeux [x,y,rayons], l lèvre du haut, b lèvre du bas, m menton */
@@ -31,7 +31,7 @@ export async function dessin(taille=1000,base='../'){
  function profondeur(M,U){const s=new T.Scene(),d=new T.WebGLRenderTarget(PR,PR,{type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter}),m=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{Ca:U},vertexShader:'uniform vec3 Ca;varying float z;void main(){z=position.z;gl_Position=vec4((position.xy-Ca.xy)/Ca.z,-position.z*.4,1.);}',fragmentShader:'varying float z;void main(){gl_FragColor=vec4(z,0.,0.,1.);}'});
   for(const o of M){const x=new T.Mesh(o.geometry,m);x.frustumCulled=false;s.add(x)}r.setRenderTarget(d);r.setClearColor(0,0);r.clear();r.render(s,oc);r.setRenderTarget(null);m.dispose();return d}
  async function anime(K,n){const M=[];K.rac.traverse(o=>{if(o.isMesh)M.push(o)});let P=null;
-  if(PEINTS.test(n)){try{const t=await new T.TextureLoader().loadAsync(`${base}images/saga3d/peint/${n}.webp`);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const B=new T.Box3();for(const o of M){o.geometry.computeBoundingBox();B.union(o.geometry.boundingBox)}const c=B.getCenter(new T.Vector3()),z=B.getSize(new T.Vector3()),U={value:new T.Vector3(c.x,c.y,Math.max(z.x,z.y)*.52)},d=profondeur(M,U);P={Ca:U,De:{value:t},Pz:{value:d.texture}};K.jette=()=>{t.dispose();d.dispose()}}catch(e){console.warn('[Saga] dessin',n,e)}}
+  if(PEINTS.test(n)){try{const t=await new T.TextureLoader().loadAsync(`${base}images/saga3d/peint/${n}.webp`);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;const B=new T.Box3();for(const o of M){o.geometry.computeBoundingBox();B.union(o.geometry.boundingBox)}const c=B.getCenter(new T.Vector3()),z=B.getSize(new T.Vector3()),U={value:new T.Vector3(c.x,c.y,Math.max(z.x,z.y)*.52)},d=profondeur(M,U);P={Ca:U,De:{value:t},Pz:{value:d.texture}};K.De={value:t};K.jette=()=>{t.dispose();d.dispose()}}catch(e){console.warn('[Saga] dessin',n,e)}}
   for(const o of M){const m=o.material,old=m.onBeforeCompile;if(m.map){m.map.anisotropy=8;m.map.needsUpdate=true}m.normalMap=null;m.metalnessMap=m.roughnessMap=null;
   m.onBeforeCompile=(h,g)=>{old&&old.call(m,h,g);Object.assign(h.uniforms,TO,P||{});
    h.vertexShader='varying vec3 vPo,vNo;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vPo=position;vNo=normal;');
@@ -69,12 +69,8 @@ export async function dessin(taille=1000,base='../'){
  const sq=new T.Scene();sq.add(q);const oc=new T.OrthographicCamera(-1,1,1,-1,0,1),cam=new T.PerspectiveCamera(24,1,.1,20),blanc=new T.Color('#ffffff');
  const D=[],K1={},att={};A.scene.traverse(o=>{if(o.isDirectionalLight)D.push(o)});
  const cle=n=>/^kitsune-/.test(n)?+n.slice(8):n;
- async function charger(n){const c=cle(n),m=typeof c==='number';if(K1[c])return K1[c];if(att[c])return att[c];return att[c]=(async()=>{const f=`${base}images/saga3d/${n}.glb`,K=m?await A.charger(c,f):await A.monstre(n,f);K.id=nid++;await anime(K,n);if(m){const g=K.pli.G.value,d=K.pli.D.value;K.oeil=[(g.x+d.x)/2-K.cx,(g.y+d.y)/2,Math.abs(d.x-g.x)];K.o0=K.pli.O;if(c===1)bouche1(K);try{K.carte=await carte(c);K.oeil=K.carte.oeil}catch(e){console.warn('[Saga] illustration',c,e)}}delete att[c];return K1[c]=K})()}
+ async function charger(n){const c=cle(n),m=typeof c==='number';if(K1[c])return K1[c];if(att[c])return att[c];return att[c]=(async()=>{const f=`${base}images/saga3d/${n}.glb`,K=m?await A.charger(c,f):await A.monstre(n,f);K.id=nid++;await anime(K,n);if(m){const g=K.pli.G.value,d=K.pli.D.value;K.oeil=[(g.x+d.x)/2-K.cx,(g.y+d.y)/2,Math.abs(d.x-g.x)];K.o0=K.pli.O;if(c===1)cale1(K,K.De);try{K.carte=await carte(c);K.oeil=K.carte.oeil}catch(e){console.warn('[Saga] illustration',c,e)}}delete att[c];return K1[c]=K})()}
  /* o : cam{x,y,z,vx,vy,vz,fov,r}, lum{…}, ombA (teinte des ombres), expo */
- /* forme 1 : la tête a été séparée de la pile de livres. Un cou et un fond de sac ferment le vide entre les deux. */
- function bouche1(K){const m=(os,c,x,y,z,a,b,d,rz=0)=>{const g=new T.Mesh(new T.SphereGeometry(1,28,20),new T.ShaderMaterial({uniforms:{c:{value:new T.Color(c)}},vertexShader:'varying vec3 n,v;void main(){n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);v=p.xyz;gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 c;varying vec3 n,v;void main(){float s=.62+.38*smoothstep(-.5,.7,dot(normalize(n),normalize(vec3(.4,.8,.5))));gl_FragColor=vec4(c*s,1.);}'}));g.frustumCulled=false;const B=K.b[os];B.updateWorldMatrix(true,false);const M=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),rz),new T.Vector3(a,b,d));g.applyMatrix4(M.premultiply(B.matrixWorld.clone().invert()));B.add(g)};
-  const h=new T.Vector3().setFromMatrixPosition(K.b.tete.matrixWorld);
-  m('tete','#d9691c',h.x+.005,h.y+.035,h.z-.035,.115,.105,.095);m('dos','#5a3018',h.x+.135,h.y+.015,h.z-.045,.085,.095,.05,-.25)}
  const cadre=c=>{cam.fov=c.fov;cam.position.set(c.x,c.y,c.z);cam.up.set(Math.sin(c.r),Math.cos(c.r),0);cam.lookAt(c.vx,c.vy,c.vz);cam.updateProjectionMatrix()},clin=t=>{const k=(t+1.3)%3.7;return k<.16?1-Math.abs(k-.08)/.08:0};
  function rendre(n,p,o={}){const f=cle(n);if(!K1[f])return null;const c=Object.assign({x:0,y:.6,z:4.4,vx:0,vy:.55,vz:0,fov:20,r:0},o.cam),l=Object.assign({x:1.6,y:1.6,z:1.2,i:3,cx:-1.8,cy:1.2,cz:-1.4,j:2.2,e:.10},o.lum),K=K1[f];
   /* de face et sans grand geste : l'illustration. Sinon : le modèle */
@@ -90,4 +86,4 @@ export async function dessin(taille=1000,base='../'){
  return{toile:r.domElement,taille,charger,rendre,liberer,pret:n=>!!K1[cle(n)],oeil:n=>K1[cle(n)]&&K1[cle(n)].oeil,
   /* même interface que scene3d (js/kitsune-3d.js), pour l'évolution et la fin de l'épisode */
   scene:{toile:r.domElement,V:A.V,pied:1-A.PIED,taille(){},pret:f=>!!K1[f],charger:f=>charger('kitsune-'+f),monstre:n=>charger(n),liberer(){},async chauffer(){},
-   rendre(f,p,l={}){return!!rendre('kitsune-'+f,{...p,v3d:!!p.tour},{cam:{y:.62,vy:.58,z:A.V/2/Math.tan(12*Math.PI/180),fov:24},lum:{c:hex(l.c||0xffffff),k:hex(l.k||0xffffff)},expo:.72+.15*Math.min(2,l.i||1.9)})}}}}
+   rendre(f,p,l={}){return!!rendre('kitsune-'+f,{...p,v3d:Math.abs(p.tour||0)>.8},{cam:{y:.62,vy:.58,z:A.V/2/Math.tan(12*Math.PI/180),fov:24},lum:{c:hex(l.c||0xffffff),k:hex(l.k||0xffffff)},expo:.72+.15*Math.min(2,l.i||1.9)})}}}}

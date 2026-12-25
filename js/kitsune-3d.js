@@ -31,6 +31,10 @@ function levres(G,F,o){const p=G.attributes.position,si=G.attributes.skinIndex,s
   /* la mâchoire remonte d'un bloc (mou : même hauteur pour les points voisins), l'intérieur se replie dessous */
   let d=mou(X)*(g?(Y<b?(Y-h)/g:1):doux(h,h+70,Y))*(1-(F.n?.42:.12)*doux(b,nx,Y))*(1-doux(F.m+25,F.m+130,Y));A[i]=d*e*Math.min(1,w*1.5)*zf*col}
  si.needsUpdate=sw.needsUpdate=true;G.setAttribute('aB',new T.BufferAttribute(A,1))}
+/* forme 1 : entre la joue et les livres, le modèle a un vide. Les feuilles du dessin continuent derrière la tête, dans l'ombre. */
+ export function cale1(K,De){if(!De)return;const S=1536,px=x=>(x/S*2-1)*.5196,py=y=>.4996-(y/S*2-1)*.5196,x0=740,x1=1070,y0=445,y1=745,z=.05,g=new T.Mesh(new T.PlaneGeometry(px(x1)-px(x0),py(y0)-py(y1)),new T.ShaderMaterial({uniforms:{De},vertexShader:'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`uniform sampler2D De;varying vec2 q;void main(){vec2 p=vec2(mix(${x0}.,${x1}.,q.x),mix(${y1}.,${y0}.,q.y));vec3 c=texture2D(De,vec2(mix(1000.,1222.,q.x)/${S}.,1.-p.y/${S}.)).rgb;gl_FragColor=vec4(c*mix(vec3(.34,.25,.26),vec3(.78,.74,.77),smoothstep(.35,1.,q.x)),1.);}`}));
+  g.frustumCulled=false;const B=K.b.dos;B.updateWorldMatrix(true,false);g.applyMatrix4(new T.Matrix4().makeTranslation((px(x0)+px(x1))/2,(py(y0)+py(y1))/2,z).premultiply(B.matrixWorld.clone().invert()));B.add(g)}
 export function atelier(r){
  const sc=new T.Scene(),pm=new T.PMREMGenerator(r);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
  const cle=new T.DirectionalLight(0xfff0d8,1.9);cle.position.set(.8,1.6,2);const contre=new T.DirectionalLight(0x9fb8ff,1.3);contre.position.set(-1.4,1.5,-1.6);sc.add(cle,contre);
